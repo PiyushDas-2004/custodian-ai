@@ -31,7 +31,8 @@ import {
   QueryClient,
   QueryClientProvider,
 } from "@tanstack/react-query";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import Keycloak from "keycloak-js";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   api,
   ApiError,
@@ -157,7 +158,14 @@ function Brand() {
   );
 }
 
-function Login() {
+type KeycloakConfig = { mode: "keycloak"; issuer: string; clientId: string };
+type AuthConfig = { mode: "demo" } | KeycloakConfig;
+
+function Login({
+  identity,
+}: {
+  identity?: { signIn: () => void; error: Error | null };
+}) {
   const [role, setRole] = useState<Role>("operator");
   const login = useMutation({
     mutationFn: () => api<Session>("/auth/demo", undefined, post({ role })),
@@ -201,35 +209,49 @@ function Login() {
             <Fingerprint size={24} />
           </span>
           <h2>Open the workspace</h2>
-          <p>Choose a demo role to see its permissions and responsibilities.</p>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              login.mutate();
-            }}
-          >
-            <label htmlFor="demo-role">Demo role</label>
-            <select
-              id="demo-role"
-              value={role}
-              onChange={(event) => setRole(event.target.value as Role)}
-            >
-              {roles.map((item) => (
-                <option value={item} key={item}>
-                  {roleLabels[item]}
-                </option>
-              ))}
-            </select>
-            <button
-              className="button primary"
-              disabled={login.isPending}
-              type="submit"
-            >
-              {login.isPending ? "Connecting…" : "Enter sandbox"}{" "}
-              <ArrowRight size={17} />
-            </button>
-          </form>
-          <ErrorMessage error={login.error} />
+          {identity ? (
+            <>
+              <p>Sign in with your Custodian AI account.</p>
+              <button className="button primary" onClick={identity.signIn}>
+                Sign in with Keycloak <ArrowRight size={17} />
+              </button>
+              <ErrorMessage error={identity.error} />
+            </>
+          ) : (
+            <>
+              <p>
+                Choose a demo role to see its permissions and responsibilities.
+              </p>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  login.mutate();
+                }}
+              >
+                <label htmlFor="demo-role">Demo role</label>
+                <select
+                  id="demo-role"
+                  value={role}
+                  onChange={(event) => setRole(event.target.value as Role)}
+                >
+                  {roles.map((item) => (
+                    <option value={item} key={item}>
+                      {roleLabels[item]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="button primary"
+                  disabled={login.isPending}
+                  type="submit"
+                >
+                  {login.isPending ? "Connecting…" : "Enter sandbox"}{" "}
+                  <ArrowRight size={17} />
+                </button>
+              </form>
+              <ErrorMessage error={login.error} />
+            </>
+          )}
           <p className="connection">
             <span className={health.isSuccess ? "online-dot" : "waiting-dot"} />
             {health.isSuccess
@@ -267,9 +289,11 @@ function ThemeToggle() {
 function Workbench({
   session,
   onLogout,
+  enterprise = false,
 }: {
   session: Session;
   onLogout: () => void;
+  enterprise?: boolean;
 }) {
   const screen = useSyncExternalStore(
     listenHash,
@@ -444,7 +468,8 @@ function Workbench({
                   <strong>{roleLabels[session.role]}</strong>
                   <small>{session.subject}</small>
                   <button className="button ghost" onClick={onLogout}>
-                    <LogOut size={16} /> Switch session
+                    <LogOut size={16} />{" "}
+                    {enterprise ? "Sign out" : "Switch session"}
                   </button>
                 </div>
               )}
@@ -463,6 +488,7 @@ function Workbench({
                   onInvoice={setInvoice}
                   onNavigate={nav}
                   canUpload={canUpload}
+                  canSeed={canUpload && !enterprise}
                   onUpload={() => setUpload(true)}
                   onUpdated={updated}
                 />
@@ -533,13 +559,8 @@ function Workbench({
   );
 }
 
-export function Console() {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: { queries: { staleTime: 1500, retry: false } },
-      }),
-  );
+function DemoSession() {
+  const queryClient = useQueryClient();
   const value = useSyncExternalStore(listenSession, readSession, () => "");
   const session = parseSession(value);
 
@@ -549,9 +570,152 @@ export function Console() {
     window.dispatchEvent(new Event(sessionChange));
   }
 
+  return session ? (
+    <Workbench session={session} onLogout={logout} />
+  ) : (
+    <Login />
+  );
+}
+
+function KeycloakSession({ config }: { config: KeycloakConfig }) {
+  const queries = useQueryClient();
+  const adapter = useRef<{ client: Keycloak; ready: Promise<boolean> } | null>(
+    null,
+  );
+  const [session, setSession] = useState<Session | null>(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let refresh: ReturnType<typeof setInterval> | undefined;
+    const returnTo = window.location.origin + "/";
+
+    async function initialize() {
+      const realmPath = config.issuer.lastIndexOf("/realms/");
+      if (realmPath < 0) throw new Error("Invalid Keycloak realm URL.");
+      if (!adapter.current) {
+        const client = new Keycloak({
+          url: config.issuer.slice(0, realmPath),
+          realm: config.issuer.slice(realmPath + "/realms/".length),
+          clientId: config.clientId,
+        });
+        adapter.current = {
+          client,
+          ready: client.init({
+            pkceMethod: "S256",
+            checkLoginIframe: false,
+            responseMode: "query",
+            redirectUri: returnTo,
+          }),
+        };
+      }
+      const { client, ready: initialized } = adapter.current;
+      const signedIn = await initialized;
+      if (!active) return;
+      if (signedIn) {
+        await loadIdentity(client);
+        if (active) {
+          refresh = setInterval(() => {
+            void client
+              .updateToken(30)
+              .then((renewed) => {
+                if (renewed && active) return loadIdentity(client);
+              })
+              .catch(() => {
+                if (active)
+                  fail(
+                    new Error("Your Keycloak session expired. Sign in again."),
+                  );
+              });
+          }, 10_000);
+        }
+      }
+      if (active) setReady(true);
+    }
+
+    async function loadIdentity(client: Keycloak) {
+      const token = client.token;
+      if (!token) throw new Error("Keycloak did not return an access token.");
+      const identity = await api<Omit<Session, "token">>(
+        "/auth/session",
+        token,
+      );
+      if (active) setSession({ ...identity, token });
+    }
+
+    function fail(reason: unknown) {
+      if (!active) return;
+      clearInterval(refresh);
+      queries.removeQueries({
+        predicate: ({ queryKey }) => queryKey[0] !== "auth-config",
+      });
+      setSession(null);
+      setReady(true);
+      setError(
+        reason instanceof Error
+          ? reason
+          : new Error("Keycloak sign-in failed."),
+      );
+    }
+
+    void initialize().catch(fail);
+    return () => {
+      active = false;
+      clearInterval(refresh);
+    };
+  }, [config, queries]);
+
+  function redirect(action: "login" | "logout") {
+    const current = adapter.current;
+    if (!current) return;
+    const options = { redirectUri: window.location.origin + "/" };
+    void current.ready
+      .then(() => current.client[action](options))
+      .catch(() => {
+        setError(
+          new Error("Keycloak is unavailable. Reload the page and try again."),
+        );
+      });
+  }
+
+  if (!ready) return <Loading />;
+  return session ? (
+    <Workbench
+      session={session}
+      onLogout={() => redirect("logout")}
+      enterprise
+    />
+  ) : (
+    <Login identity={{ signIn: () => redirect("login"), error }} />
+  );
+}
+
+function IdentityGate() {
+  const auth = useQuery({
+    queryKey: ["auth-config"],
+    queryFn: () => api<AuthConfig>("/auth/config"),
+    staleTime: Infinity,
+  });
+  if (auth.isError) return <ErrorMessage error={auth.error} />;
+  if (!auth.data) return <Loading />;
+  return auth.data.mode === "demo" ? (
+    <DemoSession />
+  ) : (
+    <KeycloakSession config={auth.data} />
+  );
+}
+
+export function Console() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { staleTime: 1500, retry: false } },
+      }),
+  );
   return (
     <QueryClientProvider client={queryClient}>
-      {session ? <Workbench session={session} onLogout={logout} /> : <Login />}
+      <IdentityGate />
     </QueryClientProvider>
   );
 }

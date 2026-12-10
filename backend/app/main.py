@@ -234,7 +234,21 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
                 labels = f'stage="{stage}",outcome="{outcome}"'
                 out.append(f"custodian_agent_runs_total{{{labels}}} {count}")
                 out.append(f"custodian_agent_duration_seconds_sum{{{labels}}} {duration / 1000:.8f}")
-        return "\n".join(out) + "\n"
+        return PlainTextResponse("\n".join(out) + "\n", media_type="text/plain; version=0.0.4")
+
+    @app.get("/api/auth/config")
+    def auth_config():
+        if demo_enabled():
+            return {"mode": "demo"}
+        issuer = os.getenv("CUSTODIAN_OIDC_ISSUER", "").rstrip("/")
+        if not issuer or not os.getenv("CUSTODIAN_OIDC_JWKS"):
+            raise HTTPException(503, "Keycloak identity is not configured")
+        return {"mode": "keycloak", "issuer": issuer,
+                "clientId": os.getenv("CUSTODIAN_OIDC_CLIENT_ID", "custodian-web")}
+
+    @app.get("/api/auth/session")
+    def auth_session(identity: Annotated[Principal, Depends(principal)]):
+        return identity
 
     @app.post("/api/auth/demo")
     def demo_login(body: DemoLogin, request: Request):

@@ -98,6 +98,7 @@ export function Dashboard({
   overview,
   session,
   canUpload,
+  canSeed,
   onUpload,
   onInvoice,
   onNavigate,
@@ -106,6 +107,7 @@ export function Dashboard({
   overview: Overview;
   session: Session;
   canUpload: boolean;
+  canSeed: boolean;
   onUpload: () => void;
   onInvoice: (id: string) => void;
   onNavigate: (
@@ -404,8 +406,9 @@ export function Dashboard({
             <Empty title="No invoices submitted">
               {canUpload ? (
                 <>
-                  Start with a synthetic invoice or generate the sample
-                  submission set.
+                  {canSeed
+                    ? "Start with a synthetic invoice or generate the sample submission set."
+                    : "Upload a synthetic invoice to begin processing."}
                 </>
               ) : (
                 <>
@@ -416,7 +419,7 @@ export function Dashboard({
             </Empty>
           )
         )}
-        {recent.data && !recent.data.items.length && canUpload && (
+        {recent.data && !recent.data.items.length && canSeed && (
           <div className="sample-actions">
             <button
               className="button secondary"
