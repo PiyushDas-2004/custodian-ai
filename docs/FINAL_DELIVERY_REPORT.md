@@ -10,7 +10,7 @@ Custodian AI is a governance-first accounts payable workbench for synthetic invo
 | Demo identity | Select a synthetic role with the local demo issuer. The demo uses temporary bearer tokens and no fixed password |
 | Architecture | Next.js workbench, FastAPI API, LangGraph orchestration, SQLite business and checkpoint stores, versioned governance rules and optional OPA |
 | Agent stages | Ten business stages and a separate human-review node |
-| Provider use | Offline verification, zero provider requests |
+| Provider use | Offline workflow verification and live LiteLLM verification with local Ollama. No paid provider calls. [Gateway run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545588) |
 | Source publication | Public GitHub repository, `main` push verified. [custodian-ai](https://github.com/PiyushDas-2004/custodian-ai) |
 | Releases | [GitHub release notes](https://github.com/PiyushDas-2004/custodian-ai/releases) |
 | Profile follow-up after v0.1.0 | Keycloak sign-in, OPA-gated settlement, Prometheus scraping and six Grafana panels passed in hosted Docker. [Profile test run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48578271049) |
@@ -32,4 +32,4 @@ The offline model evaluation produced 27 exact matches across 27 extracted field
 
 **Resume description.** Built a governed multi-agent accounts payable platform with synthetic invoice parsing, fraud triage, policy citations, independent review, transactional sandbox payments and a tamper-evident audit trail.
 
-**Compose verification.** Hosted CI verified the default, enterprise, monitoring and PostgreSQL/pgvector profiles. Live advisory gateway verification still requires approved provider credentials. [Vector run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48589119748) · [Limitations](LIMITATIONS.md)
+**Compose verification.** Hosted CI verified the default, enterprise, monitoring, PostgreSQL/pgvector and local LiteLLM configurations. [Vector run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48589119748) · [Gateway run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545588) · [Limitations](LIMITATIONS.md)

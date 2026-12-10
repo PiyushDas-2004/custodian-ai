@@ -60,6 +60,19 @@ The hosted Docker run on `a5810d6` used PostgreSQL **17.12**, pgvector **1.0.0**
 
 The follow-up changed PostgreSQL readiness to use TCP and made configured vector failures return a controlled 503 instead of an unhandled server error. PostgreSQL stores bundled policy vectors. Case, approval and ledger state still use SQLite.
 
+## Live LiteLLM advisory gateway
+
+The hosted Docker job on `2b66f7a` verified the signed LiteLLM **1.113.1** image digest before starting it. Ollama **0.40.21** served `qwen2.5:0.5b-instruct` (model ID `a8b0c5157701`) on CPU. The gateway, model and error fixture ran on an internal Docker network. No paid provider was configured or called. LiteLLM rejected an invalid gateway credential with HTTP 401. [Gateway run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545588)
+
+| Scenario | Observed result |
+|---|---|
+| Real local inference | LiteLLM returned a schema-valid advisory on the first attempt. The API recorded 131 prompt tokens, 36 completion tokens and a configured cost estimate of USD 0. The high-value invoice still required independent review. Operator approval returned 403, manager approval posted a reconciled sandbox payment, and audit verification passed. |
+| Invalid reply and allowed fallback | The test upstream accepted only the expected aggregate input fields. The primary returned an unauthorized approval field, which failed output validation. The allowlisted fallback returned valid advice. Across both attempts the API recorded 200 prompt and 20 completion tokens with an estimate of USD 0. The evidence hold remained in effect. |
+| Upstream failure and offline fallback | An upstream error and invalid fallback exhausted two attempts. Custodian recorded deterministic offline fallback, kept the invoice on hold, and left aggregate usage and cost unknown because the failed call returned no usage. Audit events retained attempt metadata and omitted advisory observation text. |
+| Regression | All six standard GitHub Actions jobs passed. Local Ruff and all 19 targeted intelligence test cases passed. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545420) |
+
+In the first live run, the model returned JSON that failed the advisory schema in JSON-object mode. Custodian rejected that output. The fix added an opt-in JSON Schema response format for compatible gateways, with application-side validation in both modes. [Initial run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48592408828) · [Deployment](DEPLOYMENT.md#live-model-mode)
+
 ## Pending verification
 
-Verification covers the loopback development profiles in hosted Linux. Production TLS, external identity federation, monitoring retention at scale, and live model providers were outside these checks. [Evaluation report](EVALUATION_REPORT.md) · [Native benchmark](benchmarks/NATIVE_API.md)
+Verification covers the loopback development profiles in hosted Linux. Production TLS, external identity federation, monitoring retention at scale, and external model providers were outside these checks. [Evaluation report](EVALUATION_REPORT.md) · [Native benchmark](benchmarks/NATIVE_API.md)

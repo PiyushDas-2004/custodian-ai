@@ -9,3 +9,5 @@ Canonical executed tests and limitations are in [docs/TEST_REPORT.md](../docs/TE
 The CI follow-up moved OCR verification into the built API container. All three OCR fixtures and six standard jobs passed. Both browser profile scenarios passed on rerun. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48587552834) · [Profile rerun](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48586927967)
 
 The hosted vector profile passed against PostgreSQL 17.12 and pgvector 1.0.0. It indexed 17 clauses with 256 dimensions and verified retrieval, access filtering, controlled outage behavior and persistent recovery. Standard CI and the enterprise and monitoring checks also passed. [Vector profile](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48589119748)
+
+The live LiteLLM job passed with real local Ollama inference, independent approval, and both controlled fallback scenarios. All six standard CI jobs passed. No paid provider was used. [Gateway run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545588) · [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545420)

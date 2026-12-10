@@ -55,8 +55,8 @@
     },
     {
       "id": "live-advisory",
-      "status": "implemented_unverified",
-      "evidence": "docs/LIMITATIONS.md"
+      "status": "verified",
+      "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545588"
     },
     {
       "id": "advanced-workload-integrations",

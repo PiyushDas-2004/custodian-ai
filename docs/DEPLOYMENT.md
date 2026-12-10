@@ -76,6 +76,10 @@ Hosted CI verified the documented startup sequence and retrieval after database 
 
 Use an approved running LiteLLM deployment. Add provider keys there and expose model aliases allowed for this project. Set `CUSTODIAN_MODEL_MODE=live`, `CUSTODIAN_LLM_URL` to the gateway base including `/v1`, `CUSTODIAN_LLM_KEY` to an approved gateway credential, `CUSTODIAN_LLM_MODEL` and `CUSTODIAN_LLM_ALLOWLIST` to configured aliases, and optionally `CUSTODIAN_LLM_FALLBACK` to a second allowed alias. Gateway routing selects a configured OpenAI-compatible, Groq or other provider. Run offline unless provider usage and its costs have been authorized.
 
+Set `CUSTODIAN_LLM_JSON_SCHEMA=1` when the gateway and all configured aliases support OpenAI-compatible JSON Schema response formatting. This constrains generation to the advisory schema. Custodian always validates returned content before using it, including in the default JSON-object mode.
+
+The optional `LiteLLM advisory gateway` workflow can be run manually in GitHub Actions. It verifies a signed LiteLLM image, serves public Qwen weights on local Ollama, and injects deterministic errors using a local fixture. The Compose overlay at `infrastructure/litellm/compose.test.yml` is a disposable test setup and uses generated credentials. [Verified no-cost run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545588)
+
 ## Model experiments
 
 Training can log metrics and artifacts to MLflow using the optional tracking flag. Install the client and see `python -m ml.training.train --help` for the current evaluation and experiment flags. Keep training and tracking separate from the runtime container. Only load an app-generated model artifact that you control when configuring `CUSTODIAN_FRAUD_MODEL`.

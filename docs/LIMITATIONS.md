@@ -8,7 +8,7 @@
 | Scaling | Single application deployment. Redis, Celery and multi-replica operations are outstanding |
 | Enterprise profile | Real Keycloak browser sign-in, tenant isolation, and OPA-gated sandbox approval passed in hosted Docker. The bundled realm is loopback development configuration. |
 | Monitoring | Live Prometheus scrape and data from all six provisioned Grafana panels passed in hosted Docker. |
-| Live provider | Gateway client and configuration are available. Live-provider verification requires approved credentials and usage |
+| Live provider | Real LiteLLM requests to local Ollama passed. External providers, commercial model behavior, and production budgets remain outside this verification. |
 | Advanced governance | SPIRE, Infisical and OpenMetadata integrations remain outstanding |
 | Additional observability | End-to-end Langfuse and OpenTelemetry exports remain outstanding unless confirmed in the [test report](TEST_REPORT.md) |
 | Data protection | Use synthetic data only. Production retention, encryption controls and generalized Microsoft Presidio integration remain outstanding |
