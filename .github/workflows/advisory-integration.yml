@@ -1,0 +1,115 @@
+name: LiteLLM advisory gateway
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/advisory-integration.yml'
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'infrastructure/litellm/**'
+      - 'scripts/advisory_*.py'
+      - 'scripts/workflow_smoke.py'
+  pull_request:
+    paths:
+      - '.github/workflows/advisory-integration.yml'
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'infrastructure/litellm/**'
+      - 'scripts/advisory_*.py'
+      - 'scripts/workflow_smoke.py'
+permissions:
+  contents: read
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      COMPOSE_FILE: docker-compose.yml:infrastructure/litellm/compose.test.yml
+      CUSTODIAN_DEMO: "1"
+      CUSTODIAN_ENGINE: langgraph
+      CUSTODIAN_MODEL_MODE: live
+      CUSTODIAN_LLM_URL: http://gateway:4000/v1
+      CUSTODIAN_LLM_MODEL: advisory-local
+      CUSTODIAN_LLM_ALLOWLIST: advisory-local,advisory-valid,advisory-invalid,advisory-unavailable
+      CUSTODIAN_LLM_COST_PER_MTOK_PROMPT: "0"
+      CUSTODIAN_LLM_COST_PER_MTOK_COMPLETION: "0"
+      CUSTODIAN_LLM_FALLBACK_COST_PER_MTOK_PROMPT: "0"
+      CUSTODIAN_LLM_FALLBACK_COST_PER_MTOK_COMPLETION: "0"
+      CUSTODIAN_OLLAMA_VOLUME: custodian-advisory-models
+    steps:
+      - uses: actions/checkout@v6
+      - uses: sigstore/cosign-installer@faadad0cce49287aee09b3a48701e75088a2c6ad # v4.0.0
+      - name: Verify the LiteLLM image and create a disposable credential
+        run: |
+          image=ghcr.io/berriai/litellm
+          digest=$(docker buildx imagetools inspect "$image:v1.113.1" | awk '/^Digest:/ && !seen++ {print $2}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          cosign verify --certificate-identity https://github.com/BerriAI/project-releaser/.github/workflows/release.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com "$image@$digest"
+          echo "CUSTODIAN_TEST_LITELLM_IMAGE=$image@$digest" >> "$GITHUB_ENV"
+          key=$(python -c 'import secrets; print("sk-" + secrets.token_urlsafe(32))')
+          echo "::add-mask::$key"
+          echo "CUSTODIAN_LLM_KEY=$key" >> "$GITHUB_ENV"
+      - name: Download public local model weights
+        run: |
+          docker volume create "$CUSTODIAN_OLLAMA_VOLUME"
+          docker run -d --rm --name custodian-advisory-download --mount "type=volume,source=$CUSTODIAN_OLLAMA_VOLUME,target=/root/.ollama" -e OLLAMA_NO_CLOUD=1 ollama/ollama:0.40.21
+          for attempt in {1..30}; do
+            if docker exec custodian-advisory-download ollama list; then break; fi
+            sleep 1
+          done
+          docker exec custodian-advisory-download ollama pull qwen2.5:0.5b-instruct
+          docker exec custodian-advisory-download ollama list
+          docker stop custodian-advisory-download
+      - name: Start the isolated advisory stack
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 160
+          docker compose exec -T api python -c 'import json; from urllib.request import Request, urlopen; request=Request("http://ollama:11434/api/generate", data=json.dumps({"model":"qwen2.5:0.5b-instruct","keep_alive":-1}).encode(), headers={"Content-Type":"application/json"}); urlopen(request, timeout=90).read()'
+          docker compose exec -T api python - <<'PY'
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+
+          request = Request("http://gateway:4000/v1/models", headers={"Authorization": "Bearer invalid-local-test-key"})
+          try:
+              urlopen(request, timeout=8)
+          except HTTPError as error:
+              if error.code != 401:
+                  raise
+              print("LiteLLM rejected an invalid key with HTTP 401")
+          else:
+              raise RuntimeError("LiteLLM accepted an invalid key")
+          PY
+      - name: Verify real local inference and independent approval
+        run: |
+          docker compose exec -T api python -c 'import sys; from app.intelligence import demo_document; sys.stdout.buffer.write(demo_document("high_value"))' > "$RUNNER_TEMP/advisory-review.pdf"
+          docker compose exec -T api python -c 'import sys; from app.intelligence import demo_document; sys.stdout.buffer.write(demo_document("mismatch"))' > "$RUNNER_TEMP/advisory-mismatch.pdf"
+          python scripts/advisory_smoke.py model "$RUNNER_TEMP/advisory-review.pdf"
+          docker compose exec -T ollama ollama ps
+      - name: Verify strict output validation and an authorized fallback alias
+        env:
+          CUSTODIAN_LLM_MODEL: advisory-invalid
+          CUSTODIAN_LLM_FALLBACK: advisory-valid
+        run: |
+          docker compose up -d --wait --no-deps --force-recreate api
+          python scripts/advisory_smoke.py fallback "$RUNNER_TEMP/advisory-mismatch.pdf"
+      - name: Verify gateway failure and bounded offline fallback
+        env:
+          CUSTODIAN_LLM_MODEL: advisory-unavailable
+          CUSTODIAN_LLM_FALLBACK: advisory-invalid
+        run: |
+          docker compose up -d --wait --no-deps --force-recreate api
+          python scripts/advisory_smoke.py unavailable "$RUNNER_TEMP/advisory-mismatch.pdf"
+      - name: Show service state on failure
+        if: failure()
+        run: docker compose logs --tail 80
+      - name: Remove disposable stack and weights
+        if: always()
+        run: |
+          docker compose down -v
+          if docker container inspect custodian-advisory-download >/dev/null 2>&1; then
+            docker rm -f custodian-advisory-download
+          fi
+          if docker volume inspect "$CUSTODIAN_OLLAMA_VOLUME" >/dev/null 2>&1; then
+            docker volume rm "$CUSTODIAN_OLLAMA_VOLUME"
+          fi
