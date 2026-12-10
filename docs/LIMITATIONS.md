@@ -1,0 +1,18 @@
+# Limitations
+
+| Area | Delivery status |
+|---|---|
+| Core synthetic workflow | See the verified paths in the [test report](TEST_REPORT.md) |
+| Default data store | SQLite for local application and journal state; deployment on PostgreSQL with Alembic remains outstanding |
+| Optional vector index | Native client and pgvector SQL verified against ephemeral PGlite. Compose PostgreSQL image startup remains unverified |
+| Scaling | Single application deployment; Redis, Celery and multi-replica operations are outstanding |
+| Enterprise profile | Keycloak sample realm and OPA rules are provided. Container interoperability requires a Docker host |
+| Monitoring | Prometheus and Grafana provisioning are provided. Container smoke testing requires a Docker host |
+| Live provider | Gateway client and configuration are available. Live-provider verification requires approved credentials and usage |
+| Advanced governance | SPIRE, Infisical and OpenMetadata integrations remain outstanding |
+| Additional observability | End-to-end Langfuse and OpenTelemetry exports remain outstanding unless confirmed in the [test report](TEST_REPORT.md) |
+| Data protection | Use synthetic data only. Production retention, encryption controls and generalized Microsoft Presidio integration remain outstanding |
+| Model evaluation | Synthetic scores measure generated fixture behavior. Model generalization, calibration and production drift remain unverified |
+| Financial scope | Balances and settlement remain within a fictional sandbox ledger |
+
+See the [final delivery report](FINAL_DELIVERY_REPORT.md) for exact publication and acceptance status.

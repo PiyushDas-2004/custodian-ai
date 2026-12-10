@@ -1,0 +1,67 @@
+{
+  "project": "Custodian AI",
+  "statusVocabulary": [
+    "verified",
+    "implemented_unverified",
+    "partial",
+    "blocked",
+    "not_implemented"
+  ],
+  "tasks": [
+    {
+      "id": "research",
+      "status": "verified",
+      "evidence": "docs/TECHNOLOGY_DECISIONS.md"
+    },
+    {
+      "id": "workflow-opa-native",
+      "status": "verified",
+      "evidence": "docs/TEST_REPORT.md"
+    },
+    {
+      "id": "backend-ocr-vector-suite",
+      "status": "verified",
+      "evidence": "docs/TEST_REPORT.md"
+    },
+    {
+      "id": "fraud-and-rag-evaluation",
+      "status": "verified",
+      "evidence": "docs/EVALUATION_REPORT.md"
+    },
+    {
+      "id": "browser-workbench",
+      "status": "verified",
+      "evidence": "docs/TEST_REPORT.md"
+    },
+    {
+      "id": "compose-startup",
+      "status": "implemented_unverified",
+      "evidence": "docs/DEPLOYMENT.md"
+    },
+    {
+      "id": "keycloak-real-token",
+      "status": "implemented_unverified",
+      "evidence": "docs/LIMITATIONS.md"
+    },
+    {
+      "id": "optional-pgvector",
+      "status": "verified",
+      "evidence": "docs/RAG_PIPELINE.md"
+    },
+    {
+      "id": "live-advisory",
+      "status": "implemented_unverified",
+      "evidence": "docs/LIMITATIONS.md"
+    },
+    {
+      "id": "advanced-workload-integrations",
+      "status": "not_implemented",
+      "evidence": "docs/LIMITATIONS.md"
+    },
+    {
+      "id": "public-github-ci",
+      "status": "partial",
+      "evidence": "docs/FINAL_DELIVERY_REPORT.md"
+    }
+  ]
+}

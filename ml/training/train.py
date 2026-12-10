@@ -102,12 +102,15 @@ def train(size: int, seed: int, explain: bool = False) -> tuple[dict[str, Any], 
     return artifact, report
 
 
-def _track(report: dict[str, Any], artifact_path: Path, report_path: Path, uri: str) -> None:
+def _track(
+    report: dict[str, Any], artifact_path: Path, report_path: Path, uri: str,
+    classifier: Any, register_as: str | None,
+) -> None:
     import mlflow
 
     mlflow.set_tracking_uri(uri)
     mlflow.set_experiment("custodian-synthetic-fraud")
-    with mlflow.start_run():
+    with mlflow.start_run() as run:
         mlflow.log_params({key: report[key] for key in ("seed", "feature_version", "train_rows", "test_rows")})
         for model, metrics_report in report["metrics"].items():
             mlflow.log_metrics({
@@ -116,6 +119,17 @@ def _track(report: dict[str, Any], artifact_path: Path, report_path: Path, uri: 
             })
         mlflow.log_artifact(str(artifact_path), artifact_path="models")
         mlflow.log_artifact(str(report_path), artifact_path="evaluation")
+        if register_as:
+            import mlflow.sklearn
+
+            info = mlflow.sklearn.log_model(
+                classifier,
+                name="synthetic-fraud-logistic",
+                registered_model_name=register_as,
+                input_example=np.zeros((1, len(FEATURE_NAMES))),
+            )
+            print(f"Registered synthetic classifier {register_as} as {info.model_uri}.")
+        print(f"Tracked experiment run {run.info.run_id}.")
 
 
 def main() -> None:
@@ -124,15 +138,18 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=Path("data/fraud-model.joblib"))
     parser.add_argument("--tracking-uri", help="Optional MLflow tracking URI.")
+    parser.add_argument("--register-as", help="Register the classifier under this MLflow model name.")
     parser.add_argument("--shap", action="store_true", help="Measure SHAP feature effects.")
     args = parser.parse_args()
+    if args.register_as and not args.tracking_uri:
+        parser.error("--register-as requires an MLflow tracking URI with registry support.")
     model, report = train(args.size, args.seed, args.shap)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, args.output)
     report_path = args.output.with_suffix(".json")
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if args.tracking_uri:
-        _track(report, args.output, report_path, args.tracking_uri)
+        _track(report, args.output, report_path, args.tracking_uri, model["classifier"], args.register_as)
     print(json.dumps(report, indent=2))
 
 

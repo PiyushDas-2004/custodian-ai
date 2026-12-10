@@ -1,0 +1,81 @@
+# Deployment
+
+## Local stack
+
+Install Docker with the Compose v2 plugin. From the repository root, run:
+
+```sh
+docker compose up --build -d --wait
+python scripts/smoke.py
+```
+
+On Windows, run `pwsh -File scripts/compose.ps1 up` followed by `pwsh -File scripts/compose.ps1 check`. Browse the [workbench](http://127.0.0.1:3000) or [interactive API](http://127.0.0.1:8000/docs). Port bindings are local-only. Stop using `docker compose down`; the named data volume remains available for the next startup.
+
+## Native development
+
+Use Python 3.12 and Node 22.13 or later. Node 22.24.0 was verified with the frontend lock. Set up Python in a dedicated environment. Install Tesseract and make its executable available on PATH if exercising scanned PDFs or image invoices.
+
+Where the Tesseract CLI is unavailable on Windows, you can install `tesserocr==2.13.0` and set `TESSDATA_PREFIX` to an absolute directory containing the official English model `eng.traineddata`. The application isolates fallback OCR in a subprocess. [Official Tesseract models](https://github.com/tesseract-ocr/tessdata_fast)
+
+```sh
+python -m venv .venv
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+cd backend
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+In a separate terminal:
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+The frontend proxies its API calls to `http://127.0.0.1:8000` in native development and `http://api:8000` with Compose. Express the upstream override using `FRONTEND_BACKEND_URL`. Use a writable local path in `CUSTODIAN_DB` to choose persistent application state.
+
+For a fresh synthetic database, run `python scripts/workflow_smoke.py` from the repository root to check routing, approval, reversal, reconciliation and audit integrity. The command creates demo records and refuses to run on a previously seeded tenant.
+
+## Monitoring
+
+Set `GRAFANA_ADMIN_PASSWORD` in your shell or local `.env` before starting the monitoring profile.
+
+```sh
+docker compose --profile monitoring up -d --wait
+```
+
+[Prometheus](http://127.0.0.1:9090) scrapes the API every 15 seconds. [Grafana](http://127.0.0.1:3001) provisions a Prometheus data source and operations dashboard. The Grafana user is `custodian-admin`.
+
+## Identity and policy
+
+Set `KEYCLOAK_ADMIN_PASSWORD` before starting the enterprise profile. [Keycloak admin](http://localhost:8080/admin/) uses `custodian-admin`. The imported `custodian` realm requires PKCE for workbench authorization, assigns the `custodian-api` audience and maps a user attribute named `tenant` into the access token. Create users through the admin console, assign one application role per user, and set their tenant attribute. The profile does not include user passwords or production TLS.
+
+With containers, set `CUSTODIAN_DEMO=0`, `CUSTODIAN_OIDC_ISSUER=http://localhost:8080/realms/custodian`, `CUSTODIAN_OIDC_JWKS=http://keycloak:8080/realms/custodian/protocol/openid-connect/certs`, and `CUSTODIAN_OIDC_AUDIENCE=custodian-api`. The API accepts an independently obtained access token. Confirm browser login support in the test report before assuming the workbench handles OIDC redirects.
+
+Set `CUSTODIAN_OPA_URL=http://opa:8181/v1/data/custodian/allow` to require OPA decisions for protected actions. Start using `docker compose --profile enterprise up --build -d --wait`. Treat an unavailable or undefined decision as a denial. Keep OPA on the internal Compose network.
+
+## Vector index
+
+The `vector` profile provides an internal PostgreSQL/pgvector service for the policy catalogue. The application database and journal remain on SQLite. Set `CUSTODIAN_VECTOR_BUILD=1`, set a local `CUSTODIAN_VECTOR_PASSWORD`, and set `CUSTODIAN_POLICY_VECTOR_DSN` to a PostgreSQL URL with user `custodian_vector`, host `vector-db`, port 5432 and database `custodian_policy`. URL-encode the password in the DSN.
+
+```sh
+docker compose --profile vector up -d --wait vector-db
+docker compose --profile vector up --build -d --wait
+docker compose exec api python -m app.rag
+```
+
+Run the indexer after changing the bundled catalogue. The service uses exact vector ordering over eligible chunk IDs. The local hybrid ranker handles unindexed tenant additions or vector backend failure. The live SQL adapter was verified separately against an ephemeral PostgreSQL-compatible PGlite runtime with the pgvector extension.
+
+## Live model mode
+
+Use an approved running LiteLLM deployment. Add provider keys there and expose model aliases allowed for this project. Set `CUSTODIAN_MODEL_MODE=live`, `CUSTODIAN_LLM_URL` to the gateway base including `/v1`, `CUSTODIAN_LLM_KEY` to an approved gateway credential, `CUSTODIAN_LLM_MODEL` and `CUSTODIAN_LLM_ALLOWLIST` to configured aliases, and optionally `CUSTODIAN_LLM_FALLBACK` to a second allowed alias. Gateway routing selects a configured OpenAI-compatible, Groq or other provider. Run offline unless provider usage and its costs have been authorized.
+
+## Model experiments
+
+Training can log metrics and artifacts to MLflow using the optional tracking flag. Install the client and see `python -m ml.training.train --help` for the current evaluation and experiment flags. Keep training and tracking separate from the runtime container. Only load an app-generated model artifact that you control when configuring `CUSTODIAN_FRAUD_MODEL`.
+
+## Shared-host design
+
+Use TLS, dedicated workload identities, scoped provider egress, per-environment secrets, restricted monitoring access and isolated persistent volumes. Back up and restore application state with a database-aware procedure. Validate reconciliation and audit continuity after restore. A shared replica deployment requires serializable financial updates and tested job leases. Deploy cloud infrastructure only when explicitly authorized.
