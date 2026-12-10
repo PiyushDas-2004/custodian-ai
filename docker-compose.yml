@@ -68,6 +68,18 @@ services:
     volumes:
       - ./infrastructure/opa:/policy:ro
     mem_limit: 256m
+  keycloak-volume:
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: [enterprise]
+    user: "0:0"
+    entrypoint: [chown, -hR, "1000:0", /keycloak-data]
+    volumes:
+      - keycloak-data:/keycloak-data
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     profiles: [enterprise]
@@ -82,6 +94,9 @@ services:
     volumes:
       - ./infrastructure/keycloak:/opt/keycloak/data/import:ro
       - keycloak-data:/opt/keycloak/data/h2
+    depends_on:
+      keycloak-volume:
+        condition: service_completed_successfully
     healthcheck:
       test: [CMD, bash, -ec, "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\r\n\r\n' >&3; grep -q ' 200 ' <&3"]
       interval: 5s
