@@ -68,7 +68,9 @@ docker compose --profile vector up --build -d --wait
 docker compose exec api python -m app.rag
 ```
 
-Run the indexer after changing the bundled catalogue. The service uses exact vector ordering over eligible chunk IDs. The local hybrid ranker handles unindexed tenant additions or vector backend failure. The live SQL adapter was verified separately against an ephemeral PostgreSQL-compatible PGlite runtime with the pgvector extension.
+Run the indexer after changing the bundled catalogue. PostgreSQL computes exact cosine distances for eligible bundled clauses. Tenant-published additions are scored locally and merged into the ranking. With a vector DSN configured, a missing, stale, or unreachable index returns HTTP 503 for dependent searches. Start PostgreSQL or rebuild the index to restore those searches. Omit the DSN to use the local ranker for all clauses. PostgreSQL stays on the internal Compose network and its named volume preserves the index across container replacement.
+
+Hosted CI verified the documented startup sequence and retrieval after database container replacement. [Test report](TEST_REPORT.md#postgresql-and-pgvector-compose-profile)
 
 ## Live model mode
 

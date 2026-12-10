@@ -32,4 +32,4 @@ The offline model evaluation produced 27 exact matches across 27 extracted field
 
 **Resume description.** Built a governed multi-agent accounts payable platform with synthetic invoice parsing, fraud triage, policy citations, independent review, transactional sandbox payments and a tamper-evident audit trail.
 
-**Next verification gates.** Verify a standard PostgreSQL container for the vector index and exercise the advisory gateway with approved provider credentials. Hosted CI verified the default, enterprise and monitoring Compose configurations. [Limitations](LIMITATIONS.md)
+**Compose verification.** Hosted CI verified the default, enterprise, monitoring and PostgreSQL/pgvector profiles. Live advisory gateway verification still requires approved provider credentials. [Vector run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48589119748) · [Limitations](LIMITATIONS.md)

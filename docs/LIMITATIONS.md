@@ -4,7 +4,7 @@
 |---|---|
 | Core synthetic workflow | See the verified paths in the [test report](TEST_REPORT.md) |
 | Default data store | SQLite for local application and journal state. Deployment on PostgreSQL with Alembic remains outstanding |
-| Optional vector index | Native client and pgvector SQL verified against ephemeral PGlite. Compose PostgreSQL image startup remains unverified |
+| Optional vector index | PostgreSQL 17.12 with pgvector 1.0.0 passed hosted Docker checks for retrieval, outage handling, and persistence across container replacement. |
 | Scaling | Single application deployment. Redis, Celery and multi-replica operations are outstanding |
 | Enterprise profile | Real Keycloak browser sign-in, tenant isolation, and OPA-gated sandbox approval passed in hosted Docker. The bundled realm is loopback development configuration. |
 | Monitoring | Live Prometheus scrape and data from all six provisioned Grafana panels passed in hosted Docker. |

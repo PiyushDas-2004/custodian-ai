@@ -46,6 +46,20 @@ Local follow-up checks passed 22 workflow tests, frontend ESLint and TypeScript,
 
 An earlier hosted runner could not resolve the Ubuntu Tesseract packages. The Compose smoke job now runs the OCR suite against the Tesseract engine included in the deployed API image. The first container-based attempt stopped on a malformed Compose command. After that command was corrected, all three OCR fixtures passed in 0.68 seconds and all six CI jobs passed on `5264719`. The Keycloak and Grafana profile rerun also passed both browser scenarios on the same application code. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48587552834) · [Profile rerun](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48586927967)
 
+## PostgreSQL and pgvector Compose profile
+
+The hosted Docker run on `a5810d6` used PostgreSQL **17.12**, pgvector **1.0.0**, and psycopg **3.3.10**. The database published no host port. Two executions of the bundled indexer left **17 policy clauses**, each with **256 dimensions**. [Vector profile run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48589119748)
+
+| Scenario | Observed result |
+|---|---|
+| Retrieval through the web proxy | The operator received a grounded purchase-order and goods-receipt citation. The restricted risk policy appeared for Compliance and was withheld from the operator. |
+| Controlled failure and persistence | Search returned HTTP 503 before indexing and while PostgreSQL was stopped. Recreating the database container with its existing volume restored citations without reindexing. |
+| SQL adapter | One integration test passed in 0.18 seconds against PostgreSQL. It covered repeated indexing, role and tenant isolation, merging tenant additions, detecting a stale index, and recovery after reindexing. |
+| Business workflow | Five synthetic invoices reached their expected branches in 0.542 seconds. The smoke test also verified a denied review, independent approval, reversal, ledger reconciliation and the audit chain. |
+| Regression | All six standard jobs passed, including the default Compose and packaged OCR checks. The enterprise and monitoring profile also passed on the same application source. Local Ruff, mypy and workflow validation passed. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48589119666) · [Enterprise and monitoring](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48589049414) |
+
+The follow-up changed PostgreSQL readiness to use TCP and made configured vector failures return a controlled 503 instead of an unhandled server error. PostgreSQL stores bundled policy vectors. Case, approval and ledger state still use SQLite.
+
 ## Pending verification
 
 Verification covers the loopback development profiles in hosted Linux. Production TLS, external identity federation, monitoring retention at scale, and live model providers were outside these checks. [Evaluation report](EVALUATION_REPORT.md) · [Native benchmark](benchmarks/NATIVE_API.md)

@@ -7,3 +7,5 @@ The post-release profile suite passed both Chromium scenarios in 21.5 seconds, a
 Canonical executed tests and limitations are in [docs/TEST_REPORT.md](../docs/TEST_REPORT.md). [Evaluation report](../docs/EVALUATION_REPORT.md) captures offline accuracy, retrieval, rankings and latency. [Native benchmark](../docs/benchmarks/NATIVE_API.md) records localhost health endpoint parameters and results.
 
 The CI follow-up moved OCR verification into the built API container. All three OCR fixtures and six standard jobs passed. Both browser profile scenarios passed on rerun. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48587552834) · [Profile rerun](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48586927967)
+
+The hosted vector profile passed against PostgreSQL 17.12 and pgvector 1.0.0. It indexed 17 clauses with 256 dimensions and verified retrieval, access filtering, controlled outage behavior and persistent recovery. Standard CI and the enterprise and monitoring checks also passed. [Vector profile](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48589119748)

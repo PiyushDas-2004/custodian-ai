@@ -51,7 +51,7 @@
     {
       "id": "optional-pgvector",
       "status": "verified",
-      "evidence": "docs/RAG_PIPELINE.md"
+      "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48589119748"
     },
     {
       "id": "live-advisory",
