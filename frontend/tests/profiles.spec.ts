@@ -32,10 +32,12 @@ async function signIn(page: Page, role: string, tenant: string) {
   await page.locator("#kc-login").click();
   const response = await identity;
   expect(response.status()).toBe(200);
-  expect(await response.json()).toMatchObject({ role, tenant });
   const headers = {
     Authorization: (await response.request().allHeaders()).authorization,
   };
+  const session = await page.request.get("/api/auth/session", { headers });
+  expect(session.status()).toBe(200);
+  expect(await session.json()).toMatchObject({ role, tenant });
   const claims = JSON.parse(
     Buffer.from(headers.Authorization.split(".")[1], "base64url").toString(),
   );
@@ -85,7 +87,15 @@ test("Keycloak signs in three users, enforces tenant and role, and settles a rea
     .click();
   const uploaded = await ingestion;
   expect(uploaded.status()).toBe(202);
-  const { id } = await uploaded.json();
+  await expect(page.getByText("Invoice queued for processing.")).toBeVisible();
+  const invoices = await page.request.get("/api/invoices", {
+    headers: operator,
+    params: { q: filename },
+  });
+  expect(invoices.status()).toBe(200);
+  const { items } = await invoices.json();
+  expect(items).toEqual([expect.objectContaining({ filename })]);
+  const { id } = items[0];
   await expect
     .poll(async () => {
       const response = await page.request.get("/api/invoices/" + id, {
@@ -253,6 +263,7 @@ test("Prometheus scrapes the workflow and Grafana renders all six provisioned pa
       ),
     ).toBe(true);
   }
+  await page.setViewportSize({ width: 1440, height: 1300 });
   await page.goto(grafana + "/d/custodian-operations/custodian-ai-operations");
   for (const panel of model.panels) {
     await expect(
