@@ -54,7 +54,7 @@ jobs:
         run: |
           docker compose cp backend/tests/test_document_ocr.py api:/tmp/test_document_ocr.py
           docker compose exec -T api python -m pip install --disable-pip-version-check --target /tmp/ocr-test-deps 'pytest>=8,<10'
-          docker compose exec -T +            -e CUSTODIAN_TEST_OCR=1 +            -e PYTHONPATH=/srv/backend:/tmp/ocr-test-deps +            api python -m pytest -q -p no:cacheprovider /tmp/test_document_ocr.py
+          docker compose exec -T -e CUSTODIAN_TEST_OCR=1 -e PYTHONPATH=/srv/backend:/tmp/ocr-test-deps api python -m pytest -q -p no:cacheprovider /tmp/test_document_ocr.py
       - if: failure()
         run: docker compose logs
       - if: always()
