@@ -42,6 +42,10 @@ Earlier failures and fixes:
 
 Local follow-up checks passed 22 workflow tests, frontend ESLint and TypeScript, and actionlint. The frontend runtime dependency audit reported zero known vulnerabilities. All six hosted regression jobs passed on `059a824`; an earlier run had been unable to resolve the Ubuntu Tesseract packages during installation. [Hosted regression run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48578270899)
 
+## CI notification follow-up
+
+An earlier hosted runner could not resolve the Ubuntu Tesseract packages. The Compose smoke job now runs the OCR suite against the Tesseract engine included in the deployed API image. The first container-based attempt stopped on a malformed Compose command. After that command was corrected, all three OCR fixtures passed in 0.68 seconds and all six CI jobs passed on `5264719`. The Keycloak and Grafana profile rerun also passed both browser scenarios on the same application code. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48587552834) · [Profile rerun](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48586927967)
+
 ## Pending verification
 
 Verification covers the loopback development profiles in hosted Linux. Production TLS, external identity federation, monitoring retention at scale, and live model providers were outside these checks. [Evaluation report](EVALUATION_REPORT.md) · [Native benchmark](benchmarks/NATIVE_API.md)
