@@ -129,7 +129,7 @@ services:
     volumes:
       - vector-data:/var/lib/postgresql/data
     healthcheck:
-      test: [CMD, pg_isready, -U, custodian_vector, -d, custodian_policy]
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, custodian_vector, -d, custodian_policy]
       interval: 5s
       timeout: 3s
       retries: 12

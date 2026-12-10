@@ -31,7 +31,7 @@ class Denied(Exception):
     pass
 
 
-class PolicyUnavailable(Exception):
+class PolicyUnavailable(RuntimeError):
     pass
 
 

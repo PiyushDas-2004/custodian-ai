@@ -13,6 +13,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from app.governance import PolicyUnavailable
+
 TOKEN = re.compile(r"[a-z0-9]{2,}")
 STOP = set("the a an is on in or to for and with from do of when that must be as their".split())
 ALIASES = {
@@ -113,17 +115,23 @@ def _key(chunk: dict[str, Any]) -> str:
 def _pgvector_distances(
     dsn: str, embedded_query: list[float], chunks: list[dict[str, Any]],
 ) -> dict[str, float]:
-    import psycopg
+    try:
+        import psycopg
+    except ImportError as exc:
+        raise PolicyUnavailable("The policy vector driver is unavailable.") from exc
 
-    with psycopg.connect(dsn, connect_timeout=3, prepare_threshold=None) as conn:
-        conn.execute("SET LOCAL statement_timeout = '3s'")
-        rows = conn.execute(
-            "SELECT chunk_key, embedding <=> %s::vector FROM custodian_policy_vectors "
-            "WHERE chunk_key = ANY(%s)",
-            (json.dumps(embedded_query), [_key(chunk) for chunk in chunks]),
-        ).fetchall()
+    try:
+        with psycopg.connect(dsn, connect_timeout=3, prepare_threshold=None) as conn:
+            conn.execute("SET LOCAL statement_timeout = '3s'")
+            rows = conn.execute(
+                "SELECT chunk_key, embedding <=> %s::vector FROM custodian_policy_vectors "
+                "WHERE chunk_key = ANY(%s)",
+                (json.dumps(embedded_query), [_key(chunk) for chunk in chunks]),
+            ).fetchall()
+    except psycopg.Error as exc:
+        raise PolicyUnavailable("The policy vector index is unavailable.") from exc
     if len(rows) != len(chunks):
-        raise RuntimeError("Policy vector index is stale. Run the indexing command.")
+        raise PolicyUnavailable("The policy vector index is stale. Run the indexing command.")
     return {key: distance for key, distance in rows}
 
 
