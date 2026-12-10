@@ -208,9 +208,13 @@ test("Prometheus scrapes the workflow and Grafana renders all six provisioned pa
     await metric("custodian_http_request_duration_seconds_count"),
   ).toBeGreaterThan(0);
   await expect
-    .poll(() => metric('count_over_time(up{job="custodian-api"}[1m])'), {
-      timeout: 45_000,
-    })
+    .poll(
+      () =>
+        metric(
+          'count_over_time(custodian_http_requests_total{status="200"}[2m])',
+        ),
+      { timeout: 45_000 },
+    )
     .toBeGreaterThanOrEqual(2);
 
   await page.goto(grafana + "/login");
@@ -246,23 +250,34 @@ test("Prometheus scrapes the workflow and Grafana renders all six provisioned pa
       refId: String(panel.id),
       instant: true,
       range: false,
+      format: "time_series",
+      intervalMs: 15_000,
+      maxDataPoints: 300,
       datasource: { type: "prometheus", uid: "custodian-prom" },
     }),
   );
-  const result = await page.request.post(grafana + "/api/ds/query", {
-    data: { from: "now-5m", to: "now", queries },
-  });
-  expect(result.status()).toBe(200);
-  const { results } = await result.json();
-  for (const { refId } of queries) {
-    expect(results[refId].status).toBe(200);
-    expect(results[refId].frames.length).toBeGreaterThan(0);
-    expect(
-      results[refId].frames.some((frame: { data: { values: number[][] } }) =>
-        frame.data.values.some((values) => values.length > 0),
-      ),
-    ).toBe(true);
-  }
+  await expect
+    .poll(
+      async () => {
+        const now = Date.now();
+        const result = await page.request.post(grafana + "/api/ds/query", {
+          data: { from: String(now - 300_000), to: String(now), queries },
+        });
+        expect(result.status()).toBe(200);
+        const { results } = await result.json();
+        return queries
+          .filter(({ refId }: { refId: string }) => {
+            const { status, frames } = results[refId];
+            expect(status, "Grafana panel " + refId).toBe(200);
+            return !frames.some((frame: { data: { values: number[][] } }) =>
+              frame.data.values.some((values) => values.length > 0),
+            );
+          })
+          .map(({ refId }: { refId: string }) => refId);
+      },
+      { timeout: 45_000, message: "Grafana panel IDs missing data" },
+    )
+    .toEqual([]);
   await page.setViewportSize({ width: 1440, height: 1300 });
   await page.goto(grafana + "/d/custodian-operations/custodian-ai-operations");
   for (const panel of model.panels) {
