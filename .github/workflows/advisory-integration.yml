@@ -32,6 +32,7 @@ jobs:
       CUSTODIAN_LLM_URL: http://gateway:4000/v1
       CUSTODIAN_LLM_MODEL: advisory-local
       CUSTODIAN_LLM_ALLOWLIST: advisory-local,advisory-valid,advisory-invalid,advisory-unavailable
+      CUSTODIAN_LLM_JSON_SCHEMA: "1"
       CUSTODIAN_LLM_COST_PER_MTOK_PROMPT: "0"
       CUSTODIAN_LLM_COST_PER_MTOK_COMPLETION: "0"
       CUSTODIAN_LLM_FALLBACK_COST_PER_MTOK_PROMPT: "0"
@@ -90,6 +91,7 @@ jobs:
         env:
           CUSTODIAN_LLM_MODEL: advisory-invalid
           CUSTODIAN_LLM_FALLBACK: advisory-valid
+          CUSTODIAN_LLM_JSON_SCHEMA: "0"
         run: |
           docker compose up -d --wait --no-deps --force-recreate api
           python scripts/advisory_smoke.py fallback "$RUNNER_TEMP/advisory-mismatch.pdf"
@@ -97,6 +99,7 @@ jobs:
         env:
           CUSTODIAN_LLM_MODEL: advisory-unavailable
           CUSTODIAN_LLM_FALLBACK: advisory-invalid
+          CUSTODIAN_LLM_JSON_SCHEMA: "0"
         run: |
           docker compose up -d --wait --no-deps --force-recreate api
           python scripts/advisory_smoke.py unavailable "$RUNNER_TEMP/advisory-mismatch.pdf"
