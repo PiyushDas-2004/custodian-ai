@@ -2,6 +2,16 @@
 
 The core deployment persists cases, workflow state and financial evidence in a local database. Model a tenant as the scope of a case, identity and its queries. Add uniqueness for settlement identifiers and the original invoice reference where appropriate. Preserve the original settlement and post offsetting entries for a reversal.
 
+| Data | Persisted in | Constraints |
+|---|---|---|
+| Case and queue lease | `invoices` | Case IDs and tenant-scoped list indexes |
+| Duplicate invoice registry | `invoice_numbers` | Tenant, vendor and canonical invoice number are unique |
+| Procurement evidence | `vendors`, `purchase_orders`, `receipts` | Tenant-scoped references and receipt quantity |
+| Reviews | `decisions` | Case reference and actor, role and reason |
+| Settlement and reversal | `payments`, `settled_receipts`, `ledger` | Unique original settlement per case, unique tenant and receipt, one reversal per original payment and unique posting accounts |
+| Monitoring and governance | `agent_runs`, `audit`, `notifications`, `switches` | Tenant-scoped queries and ordered audit sequence |
+| Execution recovery | Sibling SQLite checkpoint store | One LangGraph thread per durable case ID |
+
 ## Settlement invariants
 
 - A case has at most one active original settlement.

@@ -4,6 +4,10 @@
 
 The workbench is designed around the evidence a finance operator or reviewer needs to verify a case. It links extraction findings, policy version, review decision, balanced journal entries and audit history through the case ID.
 
+![Operations overview showing the processed synthetic cases and sandbox balances](docs/screenshots/operations-overview.png)
+
+[Invoice approval screenshot](docs/screenshots/invoice-approval.png) · [Governance centre screenshot](docs/screenshots/governance-centre.png)
+
 ## Quick start
 
 From the repository root, with Docker Compose v2 installed:
@@ -58,8 +62,8 @@ flowchart LR
 
 ## Measured checks
 
-- 44 backend tests passed with 88.28% statement coverage overall and 92.00% across core database, governance, payments, API and workflow modules.
-- Three browser tests passed and the production Next.js build succeeded.
+- 44 backend tests passed with 88.41% statement coverage overall and 92.02% across core database, governance, payments, API and workflow modules.
+- Four browser tests passed and the production Next.js build succeeded.
 - 10 OPA policy tests passed. The native OPA and API smoke run verified five case branches, a denied unauthorized review, independent approval, reconciliation after reversal and an intact audit chain.
 - Offline extraction matched 27 of 27 checked fields. All 18 returned policy citations matched their source clauses across seven queries.
 - The native health route handled 250 requests with zero failures and a p95 of 47.25 ms at eight concurrent clients.

@@ -1,0 +1,92 @@
+{
+  "dataset": "fixed-seed synthetic invoices",
+  "seed": 42,
+  "feature_version": "synthetic-ap-v1",
+  "train_rows": 3242,
+  "validation_rows": 922,
+  "test_rows": 836,
+  "train_vendors": 216,
+  "validation_vendors": 58,
+  "test_vendors": 59,
+  "test_labeled_fraud": 92,
+  "metrics": {
+    "rules_baseline": {
+      "cutoff": 2.0,
+      "precision": 0.7395833333333334,
+      "recall": 0.7717391304347826,
+      "f1": 0.7553191489361702,
+      "roc_auc": 0.9056875292192613,
+      "average_precision": 0.7286158929108014,
+      "false_positive_rate": 0.033602150537634407,
+      "confusion_matrix": [
+        [
+          719,
+          25
+        ],
+        [
+          21,
+          71
+        ]
+      ]
+    },
+    "isolation_forest": {
+      "cutoff": 0.0,
+      "precision": 0.4930555555555556,
+      "recall": 0.7717391304347826,
+      "f1": 0.6016949152542372,
+      "roc_auc": 0.9185513090229078,
+      "average_precision": 0.7291712455505132,
+      "false_positive_rate": 0.09811827956989247,
+      "confusion_matrix": [
+        [
+          671,
+          73
+        ],
+        [
+          21,
+          71
+        ]
+      ]
+    },
+    "logistic_regression": {
+      "cutoff": 1.998520627563145,
+      "precision": 0.8902439024390244,
+      "recall": 0.7934782608695652,
+      "f1": 0.8390804597701149,
+      "roc_auc": 0.9788306451612904,
+      "average_precision": 0.9218097681599691,
+      "false_positive_rate": 0.012096774193548387,
+      "confusion_matrix": [
+        [
+          735,
+          9
+        ],
+        [
+          19,
+          73
+        ]
+      ]
+    }
+  },
+  "standardized_logistic_coefficients": {
+    "log_amount": 0.02261064616200523,
+    "relative_amount": -0.1942006339013119,
+    "recent_count": 0.9230168030084002,
+    "vendor_age_log": 0.1200910867905732,
+    "payment_change": 0.6835915494153947,
+    "reference_similarity": 2.1600045243733903,
+    "po_variance": 3.824563515742017,
+    "near_limit": 0.07166775923328925
+  },
+  "limits": "Results measure generator patterns and do not estimate real fraud performance.",
+  "mean_absolute_shap": {
+    "log_amount": 0.01757337607152393,
+    "relative_amount": 0.10974854594404831,
+    "recent_count": 0.7567048621506622,
+    "vendor_age_log": 0.13790711066436695,
+    "payment_change": 0.43338560853763064,
+    "reference_similarity": 1.7740463599833947,
+    "po_variance": 1.4615533470901376,
+    "near_limit": 0.04142148930715569
+  }
+}

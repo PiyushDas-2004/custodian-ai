@@ -3,9 +3,9 @@
 | Area | Delivery status |
 |---|---|
 | Core synthetic workflow | See the verified paths in the [test report](TEST_REPORT.md) |
-| Default data store | SQLite for local application and journal state; deployment on PostgreSQL with Alembic remains outstanding |
+| Default data store | SQLite for local application and journal state. Deployment on PostgreSQL with Alembic remains outstanding |
 | Optional vector index | Native client and pgvector SQL verified against ephemeral PGlite. Compose PostgreSQL image startup remains unverified |
-| Scaling | Single application deployment; Redis, Celery and multi-replica operations are outstanding |
+| Scaling | Single application deployment. Redis, Celery and multi-replica operations are outstanding |
 | Enterprise profile | Keycloak sample realm and OPA rules are provided. Container interoperability requires a Docker host |
 | Monitoring | Prometheus and Grafana provisioning are provided. Container smoke testing requires a Docker host |
 | Live provider | Gateway client and configuration are available. Live-provider verification requires approved credentials and usage |

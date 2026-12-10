@@ -9,7 +9,7 @@ docker compose up --build -d --wait
 python scripts/smoke.py
 ```
 
-On Windows, run `pwsh -File scripts/compose.ps1 up` followed by `pwsh -File scripts/compose.ps1 check`. Browse the [workbench](http://127.0.0.1:3000) or [interactive API](http://127.0.0.1:8000/docs). Port bindings are local-only. Stop using `docker compose down`; the named data volume remains available for the next startup.
+On Windows, run `pwsh -File scripts/compose.ps1 up` followed by `pwsh -File scripts/compose.ps1 check`. Browse the [workbench](http://127.0.0.1:3000) or [interactive API](http://127.0.0.1:8000/docs). Port bindings are local-only. The named data volume persists across `docker compose down` and the next startup.
 
 ## Native development
 

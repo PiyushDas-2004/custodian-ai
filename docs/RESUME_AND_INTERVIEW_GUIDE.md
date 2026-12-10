@@ -74,7 +74,7 @@ Keywords include LangGraph, FastAPI, Next.js, Pydantic, SQLite, OIDC, Open Polic
 
 ### Intake and accounts payable
 
-21. **Why support PDF and images separately?** A digital PDF can expose text directly; a scan and image usually need OCR. Each path needs bounded parsing and useful evidence locations.
+21. **Why support PDF and images separately?** A digital PDF can expose text directly. Scans and images usually need OCR. Each path needs bounded parsing and useful evidence locations.
 22. **How do you decide when OCR is needed?** Try PDF text extraction first. Use OCR for pages with insufficient text if the configured OCR executable is available.
 23. **What is extraction confidence?** It summarizes extraction completeness or heuristics. It is distinct from fraud risk and from a calibrated probability of field correctness.
 24. **What does three-way matching compare?** Supplier invoice claims are compared with purchase-order terms and recorded goods or service receipt. Compare quantities, amounts, vendor and currency before settlement.
@@ -108,13 +108,13 @@ Keywords include LangGraph, FastAPI, Next.js, Pydantic, SQLite, OIDC, Open Polic
 46. **How would you pick an operational threshold?** Evaluate missed cases against false-alert volume at different thresholds and choose one within review capacity. Check results by vendor and scenario.
 47. **When is false-positive rate valuable?** It measures flagged legitimate cases divided by all legitimate cases. Multiply by expected daily legitimate volume to plan investigation staffing.
 48. **How would you explain an anomaly?** Show deterministic findings and the feature values or deviations that influenced triage. Use validated model attribution where implemented.
-49. **Would you add SHAP automatically?** First check compatibility with the model and evaluation goal. If attribution is expensive or weakly interpretable, document the current alternatives and measurement gap.
+49. **Where does Custodian use SHAP?** The optional training run uses a linear explainer on vendor-disjoint test cases. The runtime instead exposes a lightweight per-case contribution list from the standardized logistic features. Use attribution to explain a prediction and examine test behavior.
 50. **What would MLflow track?** Generator seed, grouped split configuration, model parameters, metrics, model version and artifact lineage. Record whether a run was actually registered and deployed.
 
 ### Identity, policy and security
 
 51. **What is the demo identity boundary?** A loopback-only issuer creates short-lived opaque tokens for fictional roles, and persistence stores their digests. Disable the demo issuer when evaluating OIDC.
-52. **What does the OIDC adapter validate?** It uses a configured issuer, audience, JWKS and expected signature algorithm; checks time and identity claims; and requires one recognized role and tenant mapping.
+52. **What does the OIDC adapter validate?** It checks issuer, audience, timing and identity claims, and verifies the signature against the configured JWKS and algorithm. It requires one recognized role and a tenant claim.
 53. **Why derive tenant from an identity claim?** A query or form value is caller-controlled. Trusted identity scope is part of authorization for each object and data view.
 54. **What is segregation of duties here?** The stored request submitter and reviewer must be distinct. The reviewer must also hold the role required for the current route.
 55. **Why check policy twice?** Initial routing chooses the case path. Execution reloads trusted current state before modifying the ledger. This limits time-of-check versus time-of-use failures.

@@ -1,0 +1,24 @@
+{
+  "mode": "offline",
+  "invoice_extraction": {
+    "pdfs": 7,
+    "fields_checked": 27,
+    "fields_correct": 27,
+    "field_accuracy": 1.0,
+    "failures": [],
+    "extractions_measured": 70,
+    "mean_ms": 5.682,
+    "p95_ms": 4.017
+  },
+  "policy_retrieval": {
+    "queries": 7,
+    "precision_at_3": 0.5,
+    "recall_at_3": 1.0,
+    "citation_count": 18,
+    "valid_citations": 18,
+    "abstention_successes": 1,
+    "abstention_queries": 1,
+    "mean_ms": 2.747
+  },
+  "limits": "Fixtures exercise the synthetic format and curated policy queries; workflow and OCR are separate."
+}

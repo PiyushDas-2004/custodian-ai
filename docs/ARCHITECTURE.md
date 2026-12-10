@@ -55,6 +55,8 @@ flowchart TD
 
 ## Data relationships
 
+Tenant is a logical identity scope stored on business rows.
+
 ```mermaid
 erDiagram
   TENANT ||--o{ CASE : owns
@@ -66,7 +68,25 @@ erDiagram
   TENANT ||--o{ AUDIT_EVENT : records
 ```
 
-## Identity and approval
+## Identity
+
+```mermaid
+sequenceDiagram
+  participant R as Requester
+  participant K as OIDC issuer
+  participant A as API
+  participant D as Tenant-scoped persistence
+  R->>K: Obtain an access token for the API audience
+  K-->>R: Signed token with role and tenant claims
+  R->>A: Call route with Bearer token
+  A->>K: Resolve signing key from configured JWKS
+  A->>A: Validate issuer, audience, timing, signature and claims
+  A->>D: Query using verified tenant and permitted role
+  D-->>A: Scoped result
+  A-->>R: Response
+```
+
+## Independent approval
 
 ```mermaid
 sequenceDiagram
@@ -83,7 +103,7 @@ sequenceDiagram
   W->>W: Resume workflow and recheck policy
 ```
 
-## Governance and payment
+## Governance enforcement
 
 ```mermaid
 flowchart TD
@@ -99,6 +119,22 @@ flowchart TD
   Pause -->|no| Block
 ```
 
+## Sandbox posting
+
+```mermaid
+sequenceDiagram
+  participant G as Sandbox payment node
+  participant P as Policy gate
+  participant S as Transactional store
+  G->>S: Open transaction and load case and settlement state
+  G->>P: Check current route, amount, approval and service identity
+  P-->>G: Permit or deny
+  G->>S: Register original payment and matched receipt
+  G->>S: Debit accounts payable and credit sandbox cash
+  G->>S: Update case and append hash-linked audit event
+  S-->>G: Commit one consistent result
+```
+
 ## Docker services
 
 ```mermaid
@@ -107,6 +143,9 @@ flowchart LR
   Browser --> Backend
   Frontend --> Backend
   Backend --> Data[(Persistent volume)]
+  Backend -. optional policy decision .-> OPA
+  Backend -. optional signing keys .-> Keycloak
+  Backend -. optional vector ranking .-> PostgreSQL
   Prometheus -. optional scrape .-> Backend
   Grafana -. optional queries .-> Prometheus
 ```

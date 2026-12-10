@@ -35,8 +35,8 @@
     },
     {
       "id": "compose-startup",
-      "status": "implemented_unverified",
-      "evidence": "docs/DEPLOYMENT.md"
+      "status": "verified",
+      "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48517913863"
     },
     {
       "id": "keycloak-real-token",
@@ -59,9 +59,14 @@
       "evidence": "docs/LIMITATIONS.md"
     },
     {
-      "id": "public-github-ci",
-      "status": "partial",
+      "id": "public-github-publication",
+      "status": "verified",
       "evidence": "docs/FINAL_DELIVERY_REPORT.md"
+    },
+    {
+      "id": "hosted-ci",
+      "status": "verified",
+      "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48517913863"
     }
   ]
 }

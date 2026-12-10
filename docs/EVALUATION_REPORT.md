@@ -15,7 +15,7 @@ Measurements are from local offline runs on Windows and Python 3.12.7. All invoi
 | Citations matching original clauses | 18 of 18 |
 | Expected abstentions | 1 of 1 |
 
-Field values came from the bundled fixtures. This sample does not measure general invoice formats or OCR accuracy. Retrieval correctness checks source matches over a small curated policy set. Reproduce with `python -m evaluations.run --output data/evaluation.json`.
+Field values came from the bundled fixtures. This sample does not measure general invoice formats or OCR accuracy. Retrieval correctness checks source matches over a small curated policy set. Reproduce with `python -m evaluations.run --output data/evaluation.json`. [Raw offline evaluation](benchmarks/intelligence-offline.json)
 
 ## Fraud ranking and triage
 
@@ -27,10 +27,18 @@ The generator produced 5,000 invoices with seed 42. Training, validation and tes
 | Isolation Forest | 0.493 | 0.772 | 0.602 | 0.919 | 0.729 | 0.098 |
 | Logistic regression | 0.890 | 0.793 | 0.839 | 0.979 | 0.922 | 0.012 |
 
-The logistic regression confusion matrix was 735 true negatives, 9 false positives, 19 false negatives and 73 true positives. Its cutoff was selected before test scoring. These results characterize the generator's attachment of labels to features and should only be compared to matching synthetic evaluations.
+The logistic regression confusion matrix was 735 true negatives, 9 false positives, 19 false negatives and 73 true positives. Its cutoff was selected before test scoring. These results characterize the generator's attachment of labels to features and should only be compared to matching synthetic evaluations. [Raw synthetic fraud results](benchmarks/fraud-synthetic.json)
+
+SHAP 0.54.1 scored all 836 held-out invoices using a background sample drawn from training data. The largest mean absolute contributions to linear-model log-odds were reference similarity (1.774), purchase-order variance (1.462), recent invoice count (0.757) and payment reference change (0.433). These reflect synthetic model behavior.
+
+MLflow 3.18.1 logged the evaluation metrics and model artifacts to a local SQLite-backed experiment and registered `custodian-synthetic-fraud` version 1.
 
 ```sh
 python -m ml.training.train --size 5000 --output data/fraud-model.joblib
+# With SHAP installed:
+python -m ml.training.train --size 5000 --shap --output data/fraud-model.joblib
+# With MLflow and SHAP installed:
+python -m ml.training.train --size 5000 --seed 42 --output data/fraud-model.joblib --shap --tracking-uri sqlite:///data/mlflow.sqlite --register-as custodian-synthetic-fraud
 ```
 
 ## Workflow measurements

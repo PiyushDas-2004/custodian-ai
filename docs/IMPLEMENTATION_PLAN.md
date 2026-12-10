@@ -7,4 +7,4 @@
 5. Verify representative green, review, blocked and restart paths. Exercise concurrency and tenant access denial. Run the model evaluation and retain its dataset assumptions.
 6. Package the deployment, document limitations, review publication contents and verify remote access before attempting a push. Tag an initial release after the core acceptance criteria pass.
 
-The repository checkpoints track status rather than dates. [Project state](../.project_context/PROJECT_STATE.md)
+Use the repository checkpoints to track acceptance status. [Project state](../.project_context/PROJECT_STATE.md)
