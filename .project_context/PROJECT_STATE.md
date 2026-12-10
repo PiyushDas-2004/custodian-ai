@@ -7,7 +7,7 @@
 | Verification | 44 backend tests passed, including native OCR and pgvector. Statement coverage reached 88.41% overall and 92.02% for core modules |
 | Policy | OPA 1.23.2 passes 10 rules tests and native HTTP integration |
 | ML and retrieval | Offline evaluation completed, with results and boundaries recorded |
-| Deployment | Compose, enterprise and monitoring definitions. See the latest test report for Docker verification |
+| Deployment | The default, enterprise and monitoring Compose profiles passed hosted Docker verification. [Profile run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48578271049) |
 | Publication | Public repository and main upload verified. [custodian-ai](https://github.com/PiyushDas-2004/custodian-ai) |
 | Hosted CI | Six jobs passed, including default Docker Compose and browser verification. [Verified run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48517913863) |
 

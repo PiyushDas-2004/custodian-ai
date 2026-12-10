@@ -46,13 +46,15 @@ Set `GRAFANA_ADMIN_PASSWORD` in your shell or local `.env` before starting the m
 docker compose --profile monitoring up -d --wait
 ```
 
-[Prometheus](http://127.0.0.1:9090) scrapes the API every 15 seconds. [Grafana](http://127.0.0.1:3001) provisions a Prometheus data source and operations dashboard. The Grafana user is `custodian-admin`.
+[Prometheus](http://127.0.0.1:9090) scrapes the API every 15 seconds. Sign in to Grafana as `custodian-admin` with your configured password, then open the provisioned operations dashboard. After generating traffic, allow two scrapes for the request-rate and latency panels. [Prometheus target status](http://127.0.0.1:9090/targets) · [Grafana operations dashboard](http://127.0.0.1:3001/d/custodian-operations/custodian-ai-operations)
 
 ## Identity and policy
 
-Set `KEYCLOAK_ADMIN_PASSWORD` before starting the enterprise profile. [Keycloak admin](http://localhost:8080/admin/) uses `custodian-admin`. The imported `custodian` realm requires PKCE for workbench authorization, assigns the `custodian-api` audience and maps a user attribute named `tenant` into the access token. Create users through the admin console, assign one application role per user, and set their tenant attribute. The profile does not include user passwords or production TLS.
+Set `KEYCLOAK_ADMIN_PASSWORD` before starting the enterprise profile. The admin username is `custodian-admin`. Create users with a password and complete profile, assign exactly one application realm role, and set the administrator-managed **Custodian tenant** attribute. The imported `custodian` realm uses PKCE S256, adds the `custodian-api` audience, and maps the tenant into the access token. [Keycloak admin console](http://localhost:8080/admin/)
 
-With containers, set `CUSTODIAN_DEMO=0`, `CUSTODIAN_OIDC_ISSUER=http://localhost:8080/realms/custodian`, `CUSTODIAN_OIDC_JWKS=http://keycloak:8080/realms/custodian/protocol/openid-connect/certs`, and `CUSTODIAN_OIDC_AUDIENCE=custodian-api`. The API accepts an independently obtained access token. Confirm browser login support in the test report before assuming the workbench handles OIDC redirects.
+With containers, set `CUSTODIAN_DEMO=0`, `CUSTODIAN_OIDC_ISSUER=http://localhost:8080/realms/custodian`, `CUSTODIAN_OIDC_JWKS=http://keycloak:8080/realms/custodian/protocol/openid-connect/certs`, and `CUSTODIAN_OIDC_AUDIENCE=custodian-api`. Open the workbench and select **Sign in with Keycloak**. The browser uses the public issuer and the API reads signing keys over the Compose network. The default public client is `custodian-web`. [Workbench](http://127.0.0.1:3000) · [Keycloak hostname configuration](https://www.keycloak.org/server/hostname)
+
+For a persistent realm imported under v0.1.0, apply the realm changes in the admin console. Under **Realm settings → User profile**, add `tenant` as an administrator-viewable and administrator-editable string. Verify that the client uses exactly the workbench root URLs for redirect and post-logout redirect, and PKCE S256. Keycloak keeps existing realms when starting with `--import-realm`. Before Keycloak starts, Compose fixes ownership on the existing H2 volume so the non-root Keycloak process can access it.
 
 Set `CUSTODIAN_OPA_URL=http://opa:8181/v1/data/custodian/allow` to require OPA decisions for protected actions. Start using `docker compose --profile enterprise up --build -d --wait`. Treat an unavailable or undefined decision as a denial. Keep OPA on the internal Compose network.
 

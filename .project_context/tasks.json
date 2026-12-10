@@ -40,8 +40,13 @@
     },
     {
       "id": "keycloak-real-token",
-      "status": "implemented_unverified",
-      "evidence": "docs/LIMITATIONS.md"
+      "status": "verified",
+      "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48578271049"
+    },
+    {
+      "id": "prometheus-grafana-end-to-end",
+      "status": "verified",
+      "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48578271049"
     },
     {
       "id": "optional-pgvector",

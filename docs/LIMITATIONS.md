@@ -6,8 +6,8 @@
 | Default data store | SQLite for local application and journal state. Deployment on PostgreSQL with Alembic remains outstanding |
 | Optional vector index | Native client and pgvector SQL verified against ephemeral PGlite. Compose PostgreSQL image startup remains unverified |
 | Scaling | Single application deployment. Redis, Celery and multi-replica operations are outstanding |
-| Enterprise profile | Keycloak sample realm and OPA rules are provided. Container interoperability requires a Docker host |
-| Monitoring | Prometheus and Grafana provisioning are provided. Container smoke testing requires a Docker host |
+| Enterprise profile | Real Keycloak browser sign-in, tenant isolation, and OPA-gated sandbox approval passed in hosted Docker. The bundled realm is loopback development configuration. |
+| Monitoring | Live Prometheus scrape and data from all six provisioned Grafana panels passed in hosted Docker. |
 | Live provider | Gateway client and configuration are available. Live-provider verification requires approved credentials and usage |
 | Advanced governance | SPIRE, Infisical and OpenMetadata integrations remain outstanding |
 | Additional observability | End-to-end Langfuse and OpenTelemetry exports remain outstanding unless confirmed in the [test report](TEST_REPORT.md) |

@@ -13,6 +13,7 @@ Custodian AI is a governance-first accounts payable workbench for synthetic invo
 | Provider use | Offline verification, zero provider requests |
 | Source publication | Public GitHub repository, `main` push verified. [custodian-ai](https://github.com/PiyushDas-2004/custodian-ai) |
 | Releases | [GitHub release notes](https://github.com/PiyushDas-2004/custodian-ai/releases) |
+| Profile follow-up after v0.1.0 | Keycloak sign-in, OPA-gated settlement, Prometheus scraping and six Grafana panels passed in hosted Docker. [Profile test run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48578271049) |
 | CI | Six hosted checks passed covering the backend, frontend, Chromium browser, OPA, Docker Compose and secret scanning. [Verified run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48517913863) |
 
 ## Evidence
@@ -31,4 +32,4 @@ The offline model evaluation produced 27 exact matches across 27 extracted field
 
 **Resume description.** Built a governed multi-agent accounts payable platform with synthetic invoice parsing, fraud triage, policy citations, independent review, transactional sandbox payments and a tamper-evident audit trail.
 
-**Next verification gates.** Run the optional Keycloak and monitoring profiles, verify a standard PostgreSQL container for the vector index, and exercise the advisory gateway with approved provider credentials. The default Compose workflow has already passed in hosted CI. [Limitations](LIMITATIONS.md)
+**Next verification gates.** Verify a standard PostgreSQL container for the vector index and exercise the advisory gateway with approved provider credentials. Hosted CI verified the default, enterprise and monitoring Compose configurations. [Limitations](LIMITATIONS.md)

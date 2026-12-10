@@ -23,6 +23,25 @@ The suite covers automatic and human-review routes, duplicate and blocked-vendor
 | Delivery scripts | Ruff passed |
 | Native API benchmark | 250 requests and zero failures. p50 31.56 ms and p95 47.25 ms |
 
+## Enterprise and monitoring follow-up
+
+The Windows workspace has no Docker runtime. Profile verification uses a fresh, disposable Docker Compose project on a GitHub-hosted Ubuntu runner. The job provisions synthetic realm users, generates runtime-only passwords, and runs Chromium against the built workbench and Grafana containers.
+
+The final run tested `059a824` with Keycloak 26.8.2, OPA 1.23.2, Prometheus 3.5.0, and Grafana 13.4.0. Compose reported all six runtime services healthy. Both Chromium scenarios passed in 21.5 seconds. [Hosted profile run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48578271049)
+
+| Scenario | Observed result |
+|---|---|
+| Keycloak and enterprise workflow | Passed in 5.4 seconds. Three actual realm users across two tenants completed the workbench authorization-code flow with PKCE S256. The API accepted tokens with the configured issuer, audience, tenant, and role. Unauthenticated access returned 401, the operator's approval attempt returned 403, and the other tenant's invoice lookup returned 404. The authorized manager's OPA-gated approval settled one reconciled sandbox payment. Signing out returned to the workbench and the next sign-in prompted for credentials again. |
+| Prometheus and Grafana | Passed in 15.5 seconds. Prometheus reported the API scrape target up, one paid invoice, at least one HTTP 403, and nonzero audit and request-duration counters. Grafana accepted the local admin login and loaded the provisioned Prometheus datasource and operations dashboard. All six queries returned data through Grafana, and Chromium displayed all six panels. |
+
+Earlier failures and fixes:
+
+- The first run found that Keycloak's non-root process could not open the H2 database under the named volume. Compose now applies the expected ownership to that volume in an isolated one-time service before starting Keycloak. [Initial startup failure](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48574734258)
+- With the volume fix, both profiles started, the tenant profile and fixture users were provisioned, the operator signed in, and invoice submission returned HTTP 202. The test then stalled while Playwright read the upload response body. The corrected test checks the visible upload confirmation and retrieves the invoice ID through the authenticated list endpoint. [Intermediate browser run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48575550514)
+- With the upload assertion corrected, the Keycloak scenario passed in 6.5 seconds. Prometheus reported the paid invoice and the rejected operator request, and Grafana authenticated the user and loaded the provisioned dashboard. The first Grafana query assertion encountered an empty frame. The revised check waits for two actual request counter samples and reports which panel is missing data. [Intermediate monitoring run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48577266396)
+
+Local follow-up checks passed 22 workflow tests, frontend ESLint and TypeScript, and actionlint. The frontend runtime dependency audit reported zero known vulnerabilities. All six hosted regression jobs passed on `059a824`; an earlier run had been unable to resolve the Ubuntu Tesseract packages during installation. [Hosted regression run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48578270899)
+
 ## Pending verification
 
-Docker and Podman are absent on this Windows host, and WSL access is denied. The default containers passed the hosted Linux smoke test. Keycloak JWT issuance from a running realm, Prometheus scrapes and Grafana rendering remain unverified. Live-provider verification is pending. [Evaluation report](EVALUATION_REPORT.md) · [Native benchmark](benchmarks/NATIVE_API.md)
+Verification covers the loopback development profiles in hosted Linux. Production TLS, external identity federation, monitoring retention at scale, and live model providers were outside these checks. [Evaluation report](EVALUATION_REPORT.md) · [Native benchmark](benchmarks/NATIVE_API.md)
