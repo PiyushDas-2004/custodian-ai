@@ -1,0 +1,74 @@
+name: PostgreSQL vector profile
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/vector-integration.yml'
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'frontend/**'
+      - 'knowledge_base/**'
+      - 'scripts/vector_smoke.py'
+      - 'scripts/workflow_smoke.py'
+  pull_request:
+    paths:
+      - '.github/workflows/vector-integration.yml'
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'frontend/**'
+      - 'knowledge_base/**'
+      - 'scripts/vector_smoke.py'
+      - 'scripts/workflow_smoke.py'
+permissions:
+  contents: read
+jobs:
+  vector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CUSTODIAN_DEMO: "1"
+      CUSTODIAN_ENGINE: langgraph
+      CUSTODIAN_VECTOR_BUILD: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure a disposable vector database
+        run: |
+          password=$(python -c 'import secrets; print(secrets.token_urlsafe(30))')
+          dsn="postgresql://custodian_vector:$password@vector-db:5432/custodian_policy"
+          echo "::add-mask::$password"
+          echo "::add-mask::$dsn"
+          echo "CUSTODIAN_VECTOR_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "CUSTODIAN_POLICY_VECTOR_DSN=$dsn" >> "$GITHUB_ENV"
+      - name: Start the vector profile
+        run: |
+          docker compose --profile vector config --quiet
+          docker compose --profile vector up -d --wait --wait-timeout 60 vector-db
+          docker compose --profile vector up --build -d --wait --wait-timeout 120
+          db=$(docker compose --profile vector ps -q vector-db)
+          docker inspect --format '{{json .HostConfig.PortBindings}}' "$db" | python -c 'import json, sys; assert not json.load(sys.stdin), "Vector DB publishes a host port"'
+      - name: Index and query the bundled policy catalog
+        run: |
+          python scripts/vector_smoke.py unavailable
+          docker compose exec -T api python -m app.rag
+          docker compose exec -T api python -m app.rag
+          docker compose --profile vector exec -T vector-db psql -X -U custodian_vector -d custodian_policy -v ON_ERROR_STOP=1 -c 'SHOW server_version' -c "SELECT extversion FROM pg_extension WHERE extname = 'vector'" -c 'SELECT count(*) AS indexed_clauses, min(vector_dims(embedding)) AS min_dimensions, max(vector_dims(embedding)) AS max_dimensions FROM custodian_policy_vectors'
+          python scripts/vector_smoke.py available
+          python scripts/workflow_smoke.py
+      - name: Verify controlled outage and index persistence
+        run: |
+          docker compose --profile vector stop vector-db
+          python scripts/vector_smoke.py unavailable
+          docker compose --profile vector up -d --wait --wait-timeout 60 --force-recreate vector-db
+          python scripts/vector_smoke.py available
+      - name: Verify the SQL adapter against PostgreSQL
+        run: |
+          docker compose cp backend/tests/test_policy_vector.py api:/tmp/test_policy_vector.py
+          docker compose exec -T api python -m pip install --disable-pip-version-check --target /tmp/vector-test-deps 'pytest>=8,<10'
+          docker compose exec -T -e "CUSTODIAN_TEST_POLICY_VECTOR_DSN=$CUSTODIAN_POLICY_VECTOR_DSN" -e PYTHONPATH=/srv/backend:/tmp/vector-test-deps api python -m pytest -q -p no:cacheprovider /tmp/test_policy_vector.py
+      - name: Show service state on failure
+        if: failure()
+        run: docker compose --profile vector logs --tail 80
+      - name: Remove the disposable stack
+        if: always()
+        run: docker compose --profile vector down -v
