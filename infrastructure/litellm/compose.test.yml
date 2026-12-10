@@ -1,0 +1,43 @@
+services:
+  api:
+    networks: [default, advisory_test]
+  gateway:
+    image: ${CUSTODIAN_TEST_LITELLM_IMAGE:-ghcr.io/berriai/litellm:v1.113.1}
+    command: [--config, /app/config.yaml, --port, "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${CUSTODIAN_LLM_KEY:-}
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+    volumes:
+      - ./infrastructure/litellm/test-config.yml:/app/config.yaml:ro
+    networks: [advisory_test]
+    healthcheck:
+      test: [CMD, python, -c, "import os; from urllib.request import Request, urlopen; urlopen(Request('http://127.0.0.1:4000/health/liveliness', headers={'Authorization': 'Bearer ' + os.environ['LITELLM_MASTER_KEY']}), timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+  advisory-fixture:
+    image: python:3.12-slim
+    command: [python, /fixture.py]
+    volumes:
+      - ./scripts/advisory_fixture.py:/fixture.py:ro
+    networks: [advisory_test]
+  ollama:
+    image: ollama/ollama:0.40.21
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_KEEP_ALIVE: "-1"
+    volumes:
+      - advisory-models:/root/.ollama
+    networks: [advisory_test]
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 5s
+      timeout: 3s
+      retries: 18
+networks:
+  advisory_test:
+    internal: true
+volumes:
+  advisory-models:
+    external: true
+    name: ${CUSTODIAN_OLLAMA_VOLUME:-custodian-advisory-models}
