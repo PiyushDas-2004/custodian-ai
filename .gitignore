@@ -1,0 +1,42 @@
+# App configuration and credentials
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Python and tests
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+*.egg-info/
+
+# Node and browser tests
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Runtime state and generated artifacts
+data/
+*.db
+*.db-*
+*.sqlite*
+*.joblib
+mlruns/
+mlartifacts/
+*.log
+.DS_Store
+Thumbs.db

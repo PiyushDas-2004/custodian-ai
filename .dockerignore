@@ -1,0 +1,15 @@
+.git
+**/.env*
+**/__pycache__
+**/.venv
+**/node_modules
+**/.next
+**/.pytest_cache
+data
+**/data
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.key
+**/*.pem
+**/*.log
