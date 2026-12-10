@@ -47,7 +47,8 @@ def _tokens(usage: dict[str, Any], field: str) -> int | None:
 
 
 def _attempt(
-    client: httpx.Client, url: str, key: str, alias: str, context: str, *, fallback: bool,
+    client: httpx.Client, url: str, key: str, alias: str, context: str, *,
+    fallback: bool, response_format: dict[str, Any],
 ) -> dict[str, Any]:
     deadline = monotonic() + 10
     with client.stream(
@@ -56,7 +57,7 @@ def _attempt(
         json={
             "model": alias,
             "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": context}],
-            "response_format": {"type": "json_object"}, "max_tokens": 180, "temperature": 0,
+            "response_format": response_format, "max_tokens": 180, "temperature": 0,
         },
     ) as response:
         response.raise_for_status()
@@ -136,6 +137,12 @@ def summarize(extracted: dict[str, Any], fraud: dict[str, Any]) -> dict[str, Any
         "risk_category": fraud["category"],
         "signal_count": len(fraud.get("indicators") or []),
     })
+    response_format: dict[str, Any] = {"type": "json_object"}
+    if os.environ.get("CUSTODIAN_LLM_JSON_SCHEMA") == "1":
+        response_format = {
+            "type": "json_schema",
+            "json_schema": {"name": "invoice_advisory", "strict": True, "schema": Advisory.model_json_schema()},
+        }
     attempts: list[dict[str, Any]] = []
     with httpx.Client(timeout=httpx.Timeout(8, connect=3), follow_redirects=False) as client:
         for alias in dict.fromkeys([primary, fallback]):
@@ -143,7 +150,8 @@ def summarize(extracted: dict[str, Any], fraud: dict[str, Any]) -> dict[str, Any
                 continue
             try:
                 result = _attempt(
-                    client, f"{base_url}/chat/completions", key, alias, aggregate, fallback=alias != primary,
+                    client, f"{base_url}/chat/completions", key, alias, aggregate,
+                    fallback=alias != primary, response_format=response_format,
                 )
             except (httpx.HTTPError, IndexError, KeyError, TypeError, ValidationError, ValueError):
                 attempts.append({"alias": alias, "status": "gateway_error"})

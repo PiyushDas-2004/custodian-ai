@@ -96,8 +96,10 @@ def test_policy_scope_version_and_abstention(monkeypatch, tmp_path):
     assert answer("rainbows", "B", "operator")["status"] == "insufficient_evidence"
 
 
-def test_advisory_minimized_context_and_invalid_primary_fallback(monkeypatch):
+@pytest.mark.parametrize("schema_enabled", [False, True])
+def test_advisory_minimized_context_and_invalid_primary_fallback(monkeypatch, schema_enabled):
     monkeypatch.setenv("CUSTODIAN_MODEL_MODE", "live")
+    monkeypatch.setenv("CUSTODIAN_LLM_JSON_SCHEMA", "1" if schema_enabled else "0")
     monkeypatch.setenv("CUSTODIAN_LLM_URL", "http://gateway.local/v1")
     monkeypatch.setenv("CUSTODIAN_LLM_KEY", "synthetic-fixture-key")
     monkeypatch.setenv("CUSTODIAN_LLM_ALLOWLIST", "primary,backup")
@@ -111,6 +113,13 @@ def test_advisory_minimized_context_and_invalid_primary_fallback(monkeypatch):
         requests.append(body)
         assert "SYNTHETIC-FIXTURE-SENTINEL" not in request.content.decode()
         assert body["max_tokens"] == 180
+        if schema_enabled:
+            spec = body["response_format"]
+            assert spec["type"] == "json_schema"
+            assert spec["json_schema"]["strict"] is True
+            assert set(spec["json_schema"]["schema"]["required"]) == {"observation", "evidence_tag"}
+        else:
+            assert body["response_format"] == {"type": "json_object"}
         output = {"observation": "Review tier is low.", "evidence_tag": "review_index"}
         if body["model"] == "primary":
             output["approve"] = True
