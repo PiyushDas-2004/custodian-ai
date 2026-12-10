@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from time import monotonic, sleep
 
 import httpx
 import pytest
@@ -297,3 +298,40 @@ def test_versioned_policy_publication_access_and_abstention(local):
     assert result["answer"]["status"] == "grounded"
     assert client.get("/api/policies/versions", headers=compliance).json()["total"] == 2
     assert client.get("/api/policies/versions", headers=other).json()["total"] == 0
+
+
+def test_background_worker_and_integrated_demo_seed(tmp_path, monkeypatch):
+    monkeypatch.setenv("CUSTODIAN_ENGINE", "langgraph")
+    monkeypatch.setenv("CUSTODIAN_DEMO", "1")
+    db = Database(tmp_path / "background.sqlite3")
+    with TestClient(create_app(db)) as client:
+        operator = login(client, "operator")
+        assert client.get("/ready").json()["status"] == "ready"
+        assert client.get("/health").json()["engine"] == "langgraph"
+        response = client.post("/api/demo/seed", headers=operator)
+        assert response.status_code == 202
+        assert response.json()["total"] == 5
+        assert client.post("/api/demo/seed", headers=operator).json()["total"] == 0
+        deadline = monotonic() + 20
+        while monotonic() < deadline:
+            overview = client.get("/api/overview", headers=operator).json()
+            if overview["counts"].get("queued", 0) + overview["counts"].get("processing", 0) == 0:
+                break
+            sleep(0.12)
+        assert overview["counts"] == {"awaiting_approval": 1, "needs_information": 2, "paid": 1, "rejected": 1}
+        assert overview["average_processing_ms"] > 0
+        assert overview["agent_counts"]["completed"] >= 40
+        assert overview["model_tokens"] == 0
+
+
+def test_unreadable_document_holds_for_information(local):
+    client, _ = local
+    operator = login(client, "operator")
+    response = client.post("/api/invoices", headers=operator,
+                           files={"file": ("incomplete.pdf", b"%PDF-1.4\n", "application/pdf")})
+    assert response.status_code == 202
+    drain(client)
+    invoice = status(client, operator, response.json()["id"])
+    assert invoice["status"] == "needs_information"
+    assert any(item["code"] == "DOCUMENT_UNREADABLE" for item in invoice["findings"])
+    assert client.get("/api/payments", headers=operator).json()["total"] == 0

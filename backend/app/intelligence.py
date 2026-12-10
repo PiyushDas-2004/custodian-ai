@@ -5,9 +5,11 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
+import sys
 import warnings
 from datetime import date
 from decimal import Decimal
+from importlib.util import find_spec
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated, Any
@@ -51,15 +53,19 @@ FIELDS: dict[str, tuple[str, TypeAdapter[Any]]] = {
 
 def _ocr(image: Image.Image) -> str:
     executable = shutil.which("tesseract")
-    if executable is None:
-        raise DocumentError("OCR requires a locally installed Tesseract executable.")
+    if executable:
+        command = [executable, "stdin", "stdout", "-l", "eng", "--psm", "6"]
+    elif find_spec("tesserocr"):
+        command = [sys.executable, "-m", "app.ocr_worker"]
+    else:
+        raise DocumentError("OCR requires local Tesseract with English language data.")
     image = ImageOps.autocontrast(ImageOps.grayscale(ImageOps.exif_transpose(image)))
     image.thumbnail((2500, 2500))
     serialized = BytesIO()
     image.save(serialized, format="PNG")
     try:
         result = subprocess.run(
-            [executable, "stdin", "stdout", "-l", "eng", "--psm", "6"],
+            command,
             input=serialized.getvalue(),
             capture_output=True,
             timeout=12,

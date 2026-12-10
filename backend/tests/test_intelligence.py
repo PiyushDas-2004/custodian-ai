@@ -128,5 +128,6 @@ def test_advisory_minimized_context_and_invalid_primary_fallback(monkeypatch):
     )
     assert report["mode"] == "live"
     assert report["alias"] == "backup"
-    assert report["prompt_tokens"] == 100
+    assert report["prompt_tokens"] == 200
+    assert report["attempts"][0]["status"] == "invalid_output"
     assert len(requests) == 2

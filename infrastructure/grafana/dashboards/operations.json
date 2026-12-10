@@ -1,0 +1,210 @@
+{
+  "title": "Custodian AI Operations",
+  "uid": "custodian-operations",
+  "schemaVersion": 39,
+  "tags": [
+    "custodian-ai",
+    "synthetic"
+  ],
+  "editable": true,
+  "timezone": "browser",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "API availability",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "custodian-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"custodian-api\"}",
+          "legendFormat": "__auto",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "custodian-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "API requests per second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "custodian-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(custodian_http_requests_total[5m]))",
+          "legendFormat": "__auto",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "custodian-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Mean request latency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "custodian-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(custodian_http_request_duration_seconds_sum[5m])) / clamp_min(sum(rate(custodian_http_request_duration_seconds_count[5m])), 1e-9)",
+          "legendFormat": "__auto",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "custodian-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Invoices by workflow status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "custodian-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (custodian_invoices)",
+          "legendFormat": "{{status}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "custodian-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Failed workflows",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "custodian-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "custodian_failed_workflows",
+          "legendFormat": "__auto",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "custodian-prom"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Audit events",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "custodian-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "custodian_audit_events",
+          "legendFormat": "__auto",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "custodian-prom"
+          }
+        }
+      ]
+    }
+  ]
+}

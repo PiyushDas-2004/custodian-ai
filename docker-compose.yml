@@ -1,0 +1,129 @@
+name: custodian-ai
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        CUSTODIAN_VECTOR: ${CUSTODIAN_VECTOR_BUILD:-0}
+    init: true
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      CUSTODIAN_DB: /data/custodian.db
+      CUSTODIAN_DEMO: ${CUSTODIAN_DEMO:-1}
+      CUSTODIAN_ENGINE: ${CUSTODIAN_ENGINE:-auto}
+      CUSTODIAN_RETRY_DELAY_MS: ${CUSTODIAN_RETRY_DELAY_MS:-250}
+      CUSTODIAN_MODEL_MODE: ${CUSTODIAN_MODEL_MODE:-offline}
+      CUSTODIAN_OPA_URL: ${CUSTODIAN_OPA_URL:-}
+      CUSTODIAN_OIDC_ISSUER: ${CUSTODIAN_OIDC_ISSUER:-}
+      CUSTODIAN_OIDC_JWKS: ${CUSTODIAN_OIDC_JWKS:-}
+      CUSTODIAN_OIDC_AUDIENCE: ${CUSTODIAN_OIDC_AUDIENCE:-custodian-api}
+      CUSTODIAN_LLM_URL: ${CUSTODIAN_LLM_URL:-}
+      CUSTODIAN_LLM_KEY: ${CUSTODIAN_LLM_KEY:-}
+      CUSTODIAN_LLM_MODEL: ${CUSTODIAN_LLM_MODEL:-}
+      CUSTODIAN_LLM_ALLOWLIST: ${CUSTODIAN_LLM_ALLOWLIST:-}
+      CUSTODIAN_LLM_FALLBACK: ${CUSTODIAN_LLM_FALLBACK:-}
+      CUSTODIAN_LLM_COST_PER_MTOK_PROMPT: ${CUSTODIAN_LLM_COST_PER_MTOK_PROMPT:-}
+      CUSTODIAN_LLM_COST_PER_MTOK_COMPLETION: ${CUSTODIAN_LLM_COST_PER_MTOK_COMPLETION:-}
+      CUSTODIAN_FRAUD_MODEL: ${CUSTODIAN_FRAUD_MODEL:-}
+      CUSTODIAN_POLICY_VECTOR_DSN: ${CUSTODIAN_POLICY_VECTOR_DSN:-}
+    volumes:
+      - app-data:/data
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 8s
+      timeout: 4s
+      retries: 12
+    stop_grace_period: 35s
+    mem_limit: 1g
+    cpus: 2
+    security_opt: [no-new-privileges:true]
+  web:
+    build:
+      context: frontend
+    init: true
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      FRONTEND_BACKEND_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 8s
+      timeout: 4s
+      retries: 10
+    mem_limit: 512m
+    cpus: 1
+    security_opt: [no-new-privileges:true]
+  opa:
+    image: openpolicyagent/opa:1.23.2
+    profiles: [enterprise]
+    command: [run, "--server", "--addr=0.0.0.0:8181", /policy]
+    volumes:
+      - ./infrastructure/opa:/policy:ro
+    mem_limit: 256m
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: [enterprise]
+    command: [start-dev, "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: custodian-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      KC_HOSTNAME: http://localhost:8080
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./infrastructure/keycloak:/opt/keycloak/data/import:ro
+      - keycloak-data:/opt/keycloak/data/h2
+    mem_limit: 1g
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    mem_limit: 512m
+  vector-db:
+    image: pgvector/pgvector:1.0.0-pg17
+    profiles: [vector]
+    environment:
+      POSTGRES_DB: custodian_policy
+      POSTGRES_USER: custodian_vector
+      POSTGRES_PASSWORD: ${CUSTODIAN_VECTOR_PASSWORD:-}
+    volumes:
+      - vector-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, custodian_vector, -d, custodian_policy]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 512m
+  grafana:
+    image: grafana/grafana:13.4.0
+    profiles: [monitoring]
+    environment:
+      GF_SECURITY_ADMIN_USER: custodian-admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      - prometheus
+    mem_limit: 512m
+volumes:
+  app-data:
+  prometheus-data:
+  grafana-data:
+  vector-data:
+  keycloak-data:
