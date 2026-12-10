@@ -1,0 +1,72 @@
+name: Enterprise and monitoring profiles
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/profile-integration.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'infrastructure/**'
+      - 'docker-compose.yml'
+      - 'scripts/profile_fixtures.py'
+  pull_request:
+    paths:
+      - '.github/workflows/profile-integration.yml'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'infrastructure/**'
+      - 'docker-compose.yml'
+      - 'scripts/profile_fixtures.py'
+permissions:
+  contents: read
+jobs:
+  profiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      CUSTODIAN_DEMO: "0"
+      CUSTODIAN_ENGINE: langgraph
+      CUSTODIAN_OIDC_ISSUER: http://localhost:8080/realms/custodian
+      CUSTODIAN_OIDC_JWKS: http://keycloak:8080/realms/custodian/protocol/openid-connect/certs
+      CUSTODIAN_OPA_URL: http://opa:8181/v1/data/custodian/allow
+      CUSTODIAN_TEST_PROFILES: "1"
+      CUSTODIAN_TEST_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Generate disposable local passwords
+        run: |
+          for name in KEYCLOAK_ADMIN_PASSWORD GRAFANA_ADMIN_PASSWORD CUSTODIAN_PROFILE_USER_PASSWORD; do
+            value=$(python -c 'import secrets; print(secrets.token_urlsafe(30))')
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          echo "CUSTODIAN_TEST_INVOICE=$RUNNER_TEMP/enterprise-invoice.pdf" >> "$GITHUB_ENV"
+      - name: Start enterprise and monitoring profiles
+        run: |
+          docker compose --profile enterprise --profile monitoring config --quiet
+          docker compose --profile enterprise --profile monitoring up --build -d --wait --wait-timeout 180
+      - name: Provision synthetic users and purchase records
+        run: |
+          python scripts/profile_fixtures.py
+          docker compose exec -T api python -c $'from app.database import Database, configured_db\nwith configured_db().open(write=True) as db:\n    Database.seed_register(db, "smoke-a")'
+          docker compose exec -T api python -c 'import sys; from app.intelligence import demo_document; sys.stdout.buffer.write(demo_document("high_value"))' > "$CUSTODIAN_TEST_INVOICE"
+      - name: Run Chromium profile checks
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e -- profiles.spec.ts
+      - name: Show service state on failure
+        if: failure()
+        run: |
+          docker compose --profile enterprise --profile monitoring ps -a
+          docker compose --profile enterprise --profile monitoring logs --tail 100
+      - name: Remove disposable stack
+        if: always()
+        run: docker compose --profile enterprise --profile monitoring down -v
