@@ -35,6 +35,11 @@ def _catalog_path() -> Path:
     return Path(configured) if configured else BUILT_IN
 
 
+def _role(role: str) -> str:
+    normalized = role.casefold().replace("-", "_").replace(" ", "_")
+    return ROLE_ALIASES.get(normalized, normalized)
+
+
 @lru_cache(maxsize=4)
 def _source(path: Path, modified: int) -> list[dict[str, Any]]:
     with path.open(encoding="utf-8") as file:
@@ -42,8 +47,7 @@ def _source(path: Path, modified: int) -> list[dict[str, Any]]:
 
 
 def _eligible(tenant: str, role: str, as_of: date) -> list[dict[str, Any]]:
-    role = role.casefold().replace("-", "_").replace(" ", "_")
-    role = ROLE_ALIASES.get(role, role)
+    role = _role(role)
     if not tenant or role not in ROLES:
         return []
     path = _catalog_path()
@@ -91,7 +95,10 @@ def _embedding(tokens: list[str]) -> list[float]:
         digest = hashlib.blake2s(token.encode(), digest_size=4).digest()
         index = int.from_bytes(digest[:3], "big") % DIMENSIONS
         vector[index] += 1 if digest[3] & 1 else -1
-    norm = math.sqrt(sum(value * value for value in vector)) or 1.0
+    norm = math.sqrt(sum(value * value for value in vector))
+    if not norm:
+        vector[0] = 1.0
+        return vector
     return [value / norm for value in vector]
 
 
@@ -152,7 +159,7 @@ def search(
     """Rank deployment policies and caller-authorized tenant chunks by hybrid relevance."""
     chunks = _catalog(tenant, role, as_of or date.today())
     base_keys = {_key(item) for item in chunks}
-    if tenant and role and extra_chunks:
+    if tenant and _role(role) in ROLES and extra_chunks:
         chunks.extend(chunk for chunk in extra_chunks if chunk.get("_tenant") == tenant)
     query_tokens = _tokens(query[:1000])
     if not chunks or not query_tokens or limit <= 0:

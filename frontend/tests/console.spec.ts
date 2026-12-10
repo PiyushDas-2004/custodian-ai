@@ -52,13 +52,11 @@ test("uploads a real PDF, resumes approval, reconciles a payment and exports aud
   const invoice = await import("node:fs/promises").then(({ readFile }) =>
     readFile(process.env.CUSTODIAN_TEST_INVOICE!),
   );
-  await page
-    .getByLabel("Invoice files")
-    .setInputFiles({
-      name: filename,
-      mimeType: "application/pdf",
-      buffer: invoice,
-    });
+  await page.getByLabel("Invoice files").setInputFiles({
+    name: filename,
+    mimeType: "application/pdf",
+    buffer: invoice,
+  });
   await page
     .getByRole("button", { name: "Upload 1 invoice", exact: true })
     .click();
@@ -127,7 +125,9 @@ test("opens navigation at mobile width and changes theme", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
-test("publishes tenant policy evidence and retrieves the new citation", async ({ page }) => {
+test("publishes tenant policy evidence and retrieves the new citation", async ({
+  page,
+}) => {
   await signIn(page, "compliance");
   await page.getByRole("link", { name: "Knowledge base", exact: true }).click();
   await page.getByRole("button", { name: "New policy version" }).click();
@@ -137,10 +137,20 @@ test("publishes tenant policy evidence and retrieves the new citation", async ({
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByLabel("Effective date").fill("2020-01-01");
   await page.getByLabel("Clause identifier").fill("E2E-1");
-  await page.getByLabel("Clause text").fill("Opalbridge " + suffix + " is evidence for fictional cross-reference review.");
+  await page
+    .getByLabel("Clause text")
+    .fill(
+      "Opalbridge " +
+        suffix +
+        " is evidence for fictional cross-reference review.",
+    );
   await page.getByRole("button", { name: "Publish policy version" }).click();
   await expect(page.getByText("Policy version published.")).toBeVisible();
-  await page.getByRole("textbox", { name: "Search policies" }).fill("Opalbridge " + suffix);
+  await page
+    .getByRole("textbox", { name: "Search policies" })
+    .fill("Opalbridge " + suffix);
   await page.getByRole("button", { name: "Retrieve policy" }).click();
-  await expect(page.getByRole("cell", { name: title, exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: title, exact: true }),
+  ).toBeVisible();
 });

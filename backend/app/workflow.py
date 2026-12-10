@@ -139,13 +139,16 @@ class Workflow:
     def fraud(self, state: State) -> State:
         with self.db.open() as db:
             row = self.get(db, state["invoice_id"])
+            vendor = db.execute("SELECT created_at FROM vendors WHERE tenant=? AND id=?",
+                                (row["tenant"], state["fields"].get("vendor_id"))).fetchone()
             history = [
                 row_dict(item)["extracted"] for item in db.execute(
                     "SELECT extracted FROM invoices WHERE tenant=? AND id<>? AND extracted IS NOT NULL "
                     "ORDER BY created_at DESC LIMIT 100", (row["tenant"], row["id"])
                 )
             ]
-        return {"risk": assess(state["fields"], state["findings"], history)}
+        features = {**state["fields"], "vendor_created_at": vendor["created_at"] if vendor else None}
+        return {"risk": assess(features, state["findings"], history)}
 
     def retrieval(self, state: State) -> State:
         topics = ["accounts payable invoice three-way match approval payment limits"]

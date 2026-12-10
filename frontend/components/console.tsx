@@ -317,10 +317,14 @@ function Workbench({
   };
   return (
     <div className={compact ? "app-shell compact" : "app-shell"}>
-      <a href="#main-content" className="skip-link" onClick={(event) => {
-        event.preventDefault();
-        document.getElementById("main-content")?.focus();
-      }}>
+      <a
+        href="#main-content"
+        className="skip-link"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
         Skip to workspace
       </a>
       {menu && (

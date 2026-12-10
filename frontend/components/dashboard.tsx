@@ -302,6 +302,7 @@ export function Dashboard({
                   <Bar
                     dataKey="value"
                     name="Invoices"
+                    isAnimationActive={false}
                     radius={[5, 5, 0, 0]}
                     maxBarSize={38}
                   >

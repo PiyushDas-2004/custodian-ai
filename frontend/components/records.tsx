@@ -301,7 +301,11 @@ function PolicyEditor({
           </label>
           <label>
             Clause identifier{" "}
-            <input name="clause" required pattern={String.raw`[A-Za-z0-9.\-]{1,24}`} />
+            <input
+              name="clause"
+              required
+              pattern={String.raw`[A-Za-z0-9.\-]{1,24}`}
+            />
           </label>
           <label className="policy-text">
             Clause text{" "}
