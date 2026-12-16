@@ -114,9 +114,15 @@ def external_policy(action: str, **payload: object) -> None:
         raise Denied("Policy blocked the operation")
 
 
-def check_review(invoice: sqlite3.Row, identity: Principal, action: str) -> None:
+def review_denial(invoice: sqlite3.Row, identity: Principal) -> str | None:
     if invoice["tenant"] != identity.tenant or invoice["submitted_by"] == identity.subject:
-        raise Denied("Independent reviewer required")
+        return "Independent reviewer required"
     if identity.role not in REVIEW_ROLES.get(invoice["route"], set()):
-        raise Denied("Reviewer role is insufficient for this route")
+        return "Reviewer role is insufficient for this route"
+    return None
+
+
+def check_review(invoice: sqlite3.Row, identity: Principal, action: str) -> None:
+    if denial := review_denial(invoice, identity):
+        raise Denied(denial)
     external_policy("review", role=identity.role, route=invoice["route"], independent=True, decision=action)

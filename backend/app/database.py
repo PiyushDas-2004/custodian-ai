@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS decisions (
  id INTEGER PRIMARY KEY, tenant TEXT NOT NULL, invoice_id TEXT NOT NULL REFERENCES invoices(id),
  action TEXT NOT NULL, actor TEXT NOT NULL, role TEXT NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS decisions_invoice ON decisions(tenant, invoice_id, id);
 CREATE TABLE IF NOT EXISTS payments (
  reference TEXT PRIMARY KEY, tenant TEXT NOT NULL, invoice_id TEXT NOT NULL REFERENCES invoices(id),
  cents INTEGER NOT NULL CHECK(cents > 0), currency TEXT NOT NULL, idempotency_key TEXT NOT NULL,

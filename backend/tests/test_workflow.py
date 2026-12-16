@@ -86,11 +86,20 @@ def test_manager_decisions_after_restart(local, action, expected):
     uid = upload(client, operator, "high_value")
     drain(client)
     assert status(client, operator, uid)["status"] == "awaiting_approval"
+    assert status(client, operator, uid)["review"] == {"actions": [], "history": []}
+    assert status(client, manager, uid)["review"]["actions"] == ["approve", "reject", "request_info", "escalate"]
+    assert status(client, login(client, "compliance"), uid)["review"]["actions"] == []
     assert review(client, operator, uid).status_code == 403
     with TestClient(create_app(db, start_worker=False)) as restarted:
         assert review(restarted, manager, uid, action).status_code == 200
         drain(restarted)
-        assert status(restarted, operator, uid)["status"] == expected
+        detail = status(restarted, operator, uid)
+        assert detail["status"] == expected
+        assert detail["review"]["actions"] == []
+        assert [(entry["action"], entry["role"], entry["reason"]) for entry in detail["review"]["history"]] == [
+            (action, "manager", "Synthetic case reviewed"),
+        ]
+        assert status(restarted, login(restarted, "analyst"), uid)["review"]["history"] is None
         assert review(restarted, manager, uid, action).status_code == 409
 
 

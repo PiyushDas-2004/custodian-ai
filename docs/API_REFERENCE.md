@@ -8,6 +8,7 @@ Use a bearer access token for application resources. In demo mode, `POST /api/au
 |---|---|
 | Intake and list | `POST /api/invoices` and `GET /api/invoices` |
 | Live case status | `GET /api/invoices/{id}/events` |
+| Invoice details and review history | `GET /api/invoices/{id}` |
 | Review | `POST /api/invoices/{id}/decisions` |
 | Dashboards and agent runs | `GET /api/overview` and `GET /api/runs` |
 | Policy catalogue and create a version | `GET /api/policies` and `POST /api/policies` |
@@ -17,3 +18,5 @@ Use a bearer access token for application resources. In demo mode, `POST /api/au
 | Emergency stop | `POST /api/controls/stop` |
 
 Intake returns 202 after persisting the case. Reviews apply a reason and decision to the selected case. Treat conflicts as a signal to refresh its state. Overview aggregates status, agent activity, active-stage processing time, model tokens and estimated model expense. An estimated provider cost does not establish billed spend.
+
+Invoice details include `review.actions` for the current caller and route. The API checks authorization again when a decision is submitted, including OPA when enabled. Review history contains action, role, reason, and timestamp for the submitter, managers, Compliance, and auditors within the invoice's tenant. Callers outside that visibility rule receive `review.history: null`.

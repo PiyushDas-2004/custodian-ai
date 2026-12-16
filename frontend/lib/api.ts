@@ -52,6 +52,18 @@ export type Invoice = {
   citations: Evidence[];
   route: string | null;
   payment_ref: string | null;
+  review?: {
+    actions: Decision[];
+    history:
+      | {
+          id: number;
+          action: Decision;
+          role: Role;
+          reason: string;
+          created_at: string;
+        }[]
+      | null;
+  };
 };
 export type Overview = {
   counts: Record<string, number>;

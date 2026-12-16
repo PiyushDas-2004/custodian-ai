@@ -29,6 +29,7 @@ import {
   Page,
   post,
   request,
+  roleLabels,
   Session,
   tableUrl,
 } from "@/lib/api";
@@ -43,6 +44,7 @@ const statuses = [
   "rejected",
   "paid",
   "failed",
+  "reversed",
 ];
 const stage = ["queued", "processing", "awaiting_approval", "paid"];
 const stageLabels = ["Received", "Processing", "Authorization", "Paid"];
@@ -473,11 +475,11 @@ export function InvoiceDrawer({
         : false,
   });
   const review = useMutation({
-    mutationFn: () =>
+    mutationFn: (decision: Decision) =>
       api(
         "/invoices/" + id + "/decisions",
         session.token,
-        post({ action, reason: reason.trim() }),
+        post({ action: decision, reason: reason.trim() }),
       ),
     onSuccess: () => {
       setReason("");
@@ -513,11 +515,9 @@ export function InvoiceDrawer({
 
   const item = invoice.data;
   const step = stage.indexOf(item?.status ?? "");
-  const reviewer = ["manager", "compliance"].includes(session.role);
-  const reviewable =
-    item?.status === "awaiting_approval" &&
-    reviewer &&
-    item.submitted_by !== session.subject;
+  const actions = item?.review?.actions ?? [];
+  const selectedAction = actions.includes(action) ? action : actions[0];
+  const history = item?.review?.history;
   return (
     <Modal title="Invoice details" onClose={onClose} className="drawer">
       <div className="modal-body">
@@ -679,26 +679,44 @@ export function InvoiceDrawer({
                 </dl>
               </div>
             )}
-            {reviewable && (
+            {history && history.length > 0 && (
+              <section className="drawer-section">
+                <h4>Review history</h4>
+                <ul className="evidence-list">
+                  {history.map((entry) => (
+                    <li key={entry.id}>
+                      <div>
+                        <strong>{decisions[entry.action]}</strong>
+                        <p>{entry.reason}</p>
+                        <p>
+                          {roleLabels[entry.role]} · {date(entry.created_at)}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {selectedAction && (
               <form
                 className="drawer-section decision-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (reason.trim().length >= 3) review.mutate();
+                  if (reason.trim().length >= 3) review.mutate(selectedAction);
                 }}
               >
                 <h4>Record review decision</h4>
                 <label htmlFor="review-action">Decision</label>
                 <select
                   id="review-action"
-                  value={action}
+                  value={selectedAction}
                   onChange={(event) =>
                     setAction(event.target.value as Decision)
                   }
                 >
-                  {Object.entries(decisions).map(([value, text]) => (
+                  {actions.map((value) => (
                     <option key={value} value={value}>
-                      {text}
+                      {decisions[value]}
                     </option>
                   ))}
                 </select>

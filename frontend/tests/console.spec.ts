@@ -92,6 +92,14 @@ test("uploads a real PDF, resumes approval, reconciles a payment and exports aud
   await expect(
     page.getByRole("dialog").getByText("Paid", { exact: true }).first(),
   ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Review history" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Reviewed synthetic purchase order and receipt.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Close Invoice details" }).click();
   await page.getByRole("link", { name: "Sandbox ledger", exact: true }).click();
   await expect(

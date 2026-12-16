@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from app.database import Database, configured_db, now, pack, record, row_dict, stopped, verify_audit
 from app.governance import MAX_DOCUMENT_BYTES, Denied, PolicyUnavailable, Principal, authenticate, check_review
-from app.governance import demo_enabled, new_session
+from app.governance import demo_enabled, new_session, review_denial
 from app.intelligence import demo_document
 from app.payables import amount_text, reverse_payment
 from app.rag import answer, catalog
@@ -105,7 +105,7 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
             if checkpoint is not None and (worker is None or not worker.is_alive()):
                 checkpoint.close()
 
-    app = FastAPI(title="Custodian AI", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Custodian AI", version="0.2.0", lifespan=lifespan)
     origins = os.getenv("CUSTODIAN_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
                        allow_headers=["Authorization", "Content-Type"])
@@ -293,7 +293,22 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
     @app.get("/api/invoices/{invoice_id}")
     def invoice(request: Request, invoice_id: str, identity: Annotated[Principal, Depends(principal)]):
         with request.app.state.db.open() as db:
-            return visible_invoice(invoice_or_404(db, identity, invoice_id), identity)
+            row = invoice_or_404(db, identity, invoice_id)
+            result = visible_invoice(row, identity)
+            actions: list[str] = []
+            if (row["status"] == "awaiting_approval" and not review_denial(row, identity)
+                    and not stopped(db, identity.tenant)):
+                actions = ["approve", "reject", "request_info"]
+                if row["route"] != "compliance":
+                    actions.append("escalate")
+            history = None
+            if identity.subject == row["submitted_by"] or identity.role in {"manager", "compliance", "auditor"}:
+                history = [dict(entry) for entry in db.execute(
+                    "SELECT id, action, role, reason, created_at FROM decisions "
+                    "WHERE tenant=? AND invoice_id=? ORDER BY id DESC", (identity.tenant, invoice_id),
+                )]
+            result["review"] = {"actions": actions, "history": history}
+            return result
 
     @app.get("/api/invoices/{invoice_id}/document")
     def document(request: Request, invoice_id: str, identity: Annotated[Principal, Depends(principal)]):
