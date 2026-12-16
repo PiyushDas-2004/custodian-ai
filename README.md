@@ -27,7 +27,7 @@ Open the [workbench](http://127.0.0.1:3000) and select a synthetic operator sess
 flowchart LR
   Person --> Workbench[Next.js workbench]
   Workbench --> API[FastAPI]
-  API --> Queue[(SQLite case and queue state)]
+  API --> Queue[(SQLite or PostgreSQL case and queue state)]
   Queue --> Graph[LangGraph]
   Graph --> Checkpoints[(Checkpoints)]
   Graph --> Evidence[Extraction, matching, fraud and policy citations]

@@ -4,12 +4,16 @@ import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from functools import wraps
-from pathlib import Path
 from threading import Event, Thread
 from time import perf_counter
 from typing import Any, TypedDict
 
-from app.database import Database, notify, now, pack, record, row_dict, stopped
+from psycopg import Connection as PostgresSession
+from psycopg.rows import DictRow, dict_row
+from psycopg_pool import ConnectionPool
+
+from app.checkpoints import checkpoint_serializer, setup_postgres_checkpoints
+from app.database import DATABASE_ERRORS, Connection, Database, Row, notify, now, pack, record, row_dict, stopped
 from app.fraud import assess
 from app.governance import POLICY_VERSION, Denied, PolicyUnavailable, route_for
 from app.intelligence import DocumentError, extract_invoice, read_document
@@ -38,30 +42,44 @@ class Workflow:
         self.db = database
         self.engine = "langgraph"
         self.graph: Any = None
-        self.checkpoints: sqlite3.Connection | None = None
+        self.checkpoints: sqlite3.Connection | ConnectionPool[PostgresSession[DictRow]] | None = None
         self.retry_delay_ms = max(0, min(30000, int(os.getenv("CUSTODIAN_RETRY_DELAY_MS", "250"))))
         choice = os.getenv("CUSTODIAN_ENGINE", "auto")
         if choice == "local":
-            self.engine = "sqlite-state-machine"
+            self.engine = "postgres-state-machine" if database.dsn else "sqlite-state-machine"
             return
         if choice not in ("auto", "langgraph"):
             raise ValueError("Unknown CUSTODIAN_ENGINE")
         try:
-            self.build_graph(database.path)
+            self.build_graph()
         except ImportError:
-            if choice == "langgraph":
+            if choice == "langgraph" or database.dsn:
                 raise
             self.engine = "sqlite-state-machine"
             LOGGER.warning("LangGraph unavailable, using the local persisted state machine")
 
-    def build_graph(self, path: Path) -> None:
-        from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+    def build_graph(self) -> None:
+        from langgraph.checkpoint.base import BaseCheckpointSaver
+        from langgraph.checkpoint.postgres import PostgresSaver
         from langgraph.checkpoint.sqlite import SqliteSaver
         from langgraph.graph import END, START, StateGraph
         from langchain_core.runnables import RunnableLambda
 
-        self.checkpoints = sqlite3.connect(str(path.with_suffix(".checkpoints.sqlite3")), check_same_thread=False)
-        saver = SqliteSaver(self.checkpoints, serde=JsonPlusSerializer(allowed_msgpack_modules=[]))
+        serializer = checkpoint_serializer()
+        saver: BaseCheckpointSaver
+        if self.db.dsn:
+            setup_postgres_checkpoints(self.db.dsn)
+            pool: ConnectionPool[PostgresSession[DictRow]] = ConnectionPool(
+                self.db.dsn, min_size=0, max_size=4, timeout=10, open=True,
+                kwargs={"autocommit": True, "connect_timeout": 5, "row_factory": dict_row},
+            )
+            self.checkpoints = pool
+            saver = PostgresSaver(pool, serde=serializer)
+        else:
+            assert self.db.path is not None
+            checkpoints = sqlite3.connect(self.db.path.with_suffix(".checkpoints.sqlite3"), check_same_thread=False)
+            self.checkpoints = checkpoints
+            saver = SqliteSaver(checkpoints, serde=serializer)
         graph = StateGraph(State)
         nodes = {
             "supervisor": self.supervise, "document_intelligence": self.document,
@@ -106,7 +124,7 @@ class Workflow:
                                (invoice["tenant"], invoice["id"], stage, outcome, duration, now()))
         return run
 
-    def get(self, db: sqlite3.Connection, invoice_id: str) -> sqlite3.Row:
+    def get(self, db: Connection, invoice_id: str) -> Row:
         row = db.execute("SELECT * FROM invoices WHERE id=?", (invoice_id,)).fetchone()
         if row is None:
             raise LookupError("Workflow invoice not found")
@@ -316,7 +334,8 @@ class Workflow:
                 "SELECT i.* FROM invoices i LEFT JOIN switches s ON s.tenant=i.tenant "
                 "WHERE coalesce(s.stopped,0)=0 AND i.attempts<? AND "
                 "((i.status='queued' AND (i.active_at IS NULL OR i.active_at<=?)) OR "
-                "(i.status='processing' AND i.active_at<?)) ORDER BY i.created_at,i.rowid LIMIT 1",
+                f"(i.status='processing' AND i.active_at<?)) ORDER BY i.created_at,"
+                f"{'i.id' if self.db.dsn else 'i.rowid'} LIMIT 1",
                 (MAX_ATTEMPTS, current.isoformat(timespec="milliseconds"), expiry),
             ).fetchone()
             if row is None:
@@ -350,7 +369,7 @@ class Workflow:
             while not stop.is_set():
                 try:
                     worked = self.run_once()
-                except sqlite3.Error:
+                except DATABASE_ERRORS:
                     LOGGER.error("Workflow queue database unavailable")
                     worked = False
                 if not worked:

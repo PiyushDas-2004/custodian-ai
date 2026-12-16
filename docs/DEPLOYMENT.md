@@ -60,7 +60,7 @@ Set `CUSTODIAN_OPA_URL=http://opa:8181/v1/data/custodian/allow` to require OPA d
 
 ## Vector index
 
-The `vector` profile provides an internal PostgreSQL/pgvector service for the policy catalogue. The application database and journal remain on SQLite. Set `CUSTODIAN_VECTOR_BUILD=1`, set a local `CUSTODIAN_VECTOR_PASSWORD`, and set `CUSTODIAN_POLICY_VECTOR_DSN` to a PostgreSQL URL with user `custodian_vector`, host `vector-db`, port 5432 and database `custodian_policy`. URL-encode the password in the DSN.
+The `vector` profile provides an internal PostgreSQL/pgvector service for the policy catalogue. Set a local `CUSTODIAN_VECTOR_PASSWORD` and set `CUSTODIAN_POLICY_VECTOR_DSN` to a PostgreSQL URL with user `custodian_vector`, host `vector-db`, port 5432 and database `custodian_policy`. URL-encode the password in the DSN. The application state backend is configured separately.
 
 ```sh
 docker compose --profile vector up -d --wait vector-db
@@ -69,6 +69,34 @@ docker compose exec api python -m app.rag
 ```
 
 Run the indexer after changing the bundled catalogue. PostgreSQL computes exact cosine distances for eligible bundled clauses. Tenant-published additions are scored locally and merged into the ranking. With a vector DSN configured, a missing, stale, or unreachable index returns HTTP 503 for dependent searches. Start PostgreSQL or rebuild the index to restore those searches. Omit the DSN to use the local ranker for all clauses. PostgreSQL stays on the internal Compose network and its named volume preserves the index across container replacement.
+
+## PostgreSQL workflow and ledger state
+
+SQLite is the default. Set `CUSTODIAN_STATE_DSN` to run cases, approval history, the sandbox ledger, audit, and LangGraph checkpoints on PostgreSQL. The optional `postgres` profile supplies PostgreSQL 17.12 with a private `state-data` volume. Set `CUSTODIAN_STATE_PASSWORD` in the untracked `.env` file and set `CUSTODIAN_STATE_DSN` to `postgresql://custodian_state:<url-encoded-password>@state-db:5432/custodian_state`. For a managed instance, supply its DSN and use a dedicated database with permission to initialize the application and checkpoint tables. The `vector` profile can run alongside this configuration.
+
+For a new deployment, start the database before starting the API.
+
+```sh
+docker compose --profile postgres up -d --wait state-db
+docker compose up -d --build --wait api web
+```
+
+For an existing SQLite deployment, use a maintenance window and an empty PostgreSQL destination.
+
+1. Stop every API and worker using either store. With Compose, run `docker compose stop web api` and let the containers finish shutting down. Back up the application database and its companion checkpoint database together. If copying live-format SQLite files, retain any accompanying WAL files with their databases.
+2. Set the PostgreSQL variables above. Run the following from the same Compose project that owns the SQLite data volume. Compose stores the source at `/data/custodian.db` with `/data/custodian.checkpoints.sqlite3` beside it. Use `--engine local` and `CUSTODIAN_ENGINE=local` if the source uses the local state machine.
+
+   ```sh
+   docker compose --profile postgres up -d --wait state-db
+   docker compose build api
+   docker compose run --rm --no-deps api python -m app.migrate_state /data/custodian.db --offline
+   ```
+
+   For a native deployment, install `backend/requirements.txt`, set the destination DSN, and run `python -m app.migrate_state /path/to/custodian.sqlite3 --offline` from `backend`.
+
+3. Save the JSON row counts printed by the import. Start `api` and `web` using `docker compose up -d --wait api web`. Check `/ready`, verify the audit export, and confirm that previously paused invoices and any recorded review decisions are visible before reopening access.
+
+Application rows and translated LangGraph checkpoints commit together. The importer opens the SQLite files read-only, requires an empty target, and rejects missing workflow state and incompatible engine choices for in-flight cases. Keep the SQLite backup for rollback before reopening access. After PostgreSQL accepts writes, switching the DSN back would discard those changes from the active deployment. Plan recovery from a PostgreSQL backup at that point. PostgreSQL currently serializes writes with a transaction-level advisory lock to preserve settlement and audit ordering.
 
 Hosted CI verified the documented startup sequence and retrieval after database container replacement. [Test report](TEST_REPORT.md#postgresql-and-pgvector-compose-profile)
 

@@ -1,11 +1,10 @@
 import hashlib
 import re
-import sqlite3
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
-from app.database import notify, now, record, row_dict, stopped
+from app.database import Connection, Row, notify, now, record, row_dict, stopped
 from app.governance import PAYMENT_ROLE, REVIEW_ROLES, Denied, external_policy, route_for
 
 CENT = Decimal("0.01")
@@ -31,7 +30,7 @@ def finding(code: str, message: str, severity: str = "error") -> dict:
     return {"code": code, "message": message, "severity": severity}
 
 
-def validate(db: sqlite3.Connection, tenant: str, invoice_id: str, fields: dict) -> tuple[list[dict], int]:
+def validate(db: Connection, tenant: str, invoice_id: str, fields: dict) -> tuple[list[dict], int]:
     findings = []
     mandatory = ("invoice_number", "vendor_id", "invoice_date", "due_date", "currency",
                  "po_number", "line_items", "total", "payment_details", "tax", "discount")
@@ -97,7 +96,7 @@ def validate(db: sqlite3.Connection, tenant: str, invoice_id: str, fields: dict)
     return findings, total_cents
 
 
-def approval_valid(db: sqlite3.Connection, invoice: sqlite3.Row) -> bool:
+def approval_valid(db: Connection, invoice: Row) -> bool:
     last = db.execute(
         "SELECT * FROM decisions WHERE tenant=? AND invoice_id=? ORDER BY id DESC LIMIT 1",
         (invoice["tenant"], invoice["id"]),
@@ -106,7 +105,7 @@ def approval_valid(db: sqlite3.Connection, invoice: sqlite3.Row) -> bool:
                 and last["role"] in REVIEW_ROLES.get(invoice["route"], set()))
 
 
-def post_payment(db: sqlite3.Connection, invoice: sqlite3.Row, *, engine: str) -> str:
+def post_payment(db: Connection, invoice: Row, *, engine: str) -> str:
     tenant = invoice["tenant"]
     invoice_id = invoice["id"]
     current = db.execute("SELECT * FROM invoices WHERE tenant=? AND id=?", (tenant, invoice_id)).fetchone()
@@ -148,7 +147,7 @@ def post_payment(db: sqlite3.Connection, invoice: sqlite3.Row, *, engine: str) -
     return reference
 
 
-def reverse_payment(db: sqlite3.Connection, tenant: str, reference: str, actor: str, reason: str) -> str:
+def reverse_payment(db: Connection, tenant: str, reference: str, actor: str, reason: str) -> str:
     if stopped(db, tenant):
         raise Denied("Settlement is stopped")
     original = db.execute("SELECT * FROM payments WHERE tenant=? AND reference=? AND reverses IS NULL",

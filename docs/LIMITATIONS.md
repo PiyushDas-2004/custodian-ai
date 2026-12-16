@@ -3,7 +3,7 @@
 | Area | Delivery status |
 |---|---|
 | Core synthetic workflow | See the verified paths in the [test report](TEST_REPORT.md) |
-| Default data store | SQLite for local application and journal state. Deployment on PostgreSQL with Alembic remains outstanding |
+| Application state | SQLite is the default. PostgreSQL supports application state, the sandbox journal and LangGraph checkpoints. Migration requires downtime and an empty target. PostgreSQL writes are serialized to preserve audit and settlement ordering. |
 | Optional vector index | PostgreSQL 17.12 with pgvector 1.0.0 passed hosted Docker checks for retrieval, outage handling, and persistence across container replacement. |
 | Scaling | Single application deployment. Redis, Celery and multi-replica operations are outstanding |
 | Enterprise profile | Real Keycloak browser sign-in, tenant isolation, and OPA-gated sandbox approval passed in hosted Docker. The bundled realm is loopback development configuration. |

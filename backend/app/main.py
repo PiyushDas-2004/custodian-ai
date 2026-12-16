@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 import re
-import sqlite3
 import time
 from collections import defaultdict, deque
 from collections.abc import AsyncIterator
@@ -20,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.database import Database, configured_db, now, pack, record, row_dict, stopped, verify_audit
+from app.database import Connection, Row, Database, configured_db, now, pack, record, row_dict, stopped, verify_audit
 from app.governance import MAX_DOCUMENT_BYTES, Denied, PolicyUnavailable, Principal, authenticate, check_review
 from app.governance import demo_enabled, new_session, review_denial
 from app.intelligence import demo_document
@@ -69,7 +68,7 @@ class PolicyDocument(BaseModel):
     roles: list[Role] = Field(default_factory=list, max_length=6)
 
 
-def tenant_policy_chunks(db: sqlite3.Connection, identity: Principal) -> list[dict]:
+def tenant_policy_chunks(db: Connection, identity: Principal) -> list[dict]:
     as_of = datetime.now(UTC).date().isoformat()
     rows = db.execute(
         "SELECT * FROM tenant_policy_versions p WHERE p.tenant=? AND p.effective<=? AND p.version=("
@@ -178,7 +177,7 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
         if identity.role not in roles:
             raise Denied("Operation requires a different role")
 
-    def visible_invoice(row: sqlite3.Row, identity: Principal) -> dict:
+    def visible_invoice(row: Row, identity: Principal) -> dict:
         result = row_dict(row)
         for field in ("active_at", "approval", "mime", "tenant"):
             result.pop(field, None)
@@ -188,13 +187,13 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
                                if (citation["id"], citation["version"], citation["clause"]) in allowed]
         return result
 
-    def invoice_or_404(db: sqlite3.Connection, identity: Principal, invoice_id: str) -> sqlite3.Row:
+    def invoice_or_404(db: Connection, identity: Principal, invoice_id: str) -> Row:
         row = db.execute("SELECT * FROM invoices WHERE tenant=? AND id=?", (identity.tenant, invoice_id)).fetchone()
         if row is None:
             raise HTTPException(404, "Invoice not found")
         return row
 
-    def create_invoice(db: sqlite3.Connection, identity: Principal, filename: str, document: bytes, mime: str) -> dict:
+    def create_invoice(db: Connection, identity: Principal, filename: str, document: bytes, mime: str) -> dict:
         uid = uuid4().hex
         timestamp = now()
         db.execute(
@@ -279,10 +278,13 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
     def invoices(request: Request, identity: Annotated[Principal, Depends(principal)],
                  limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0, le=100000),
                  status: str = Query("", max_length=30), q: str = Query("", max_length=100), flagged: bool = False):
+        database = request.app.state.db
+        category = database.json_text("risk", "category")
+        number = database.json_text("extracted", "invoice_number")
+        number_match = database.contains(f"coalesce({number},'')")
         query = ("FROM invoices WHERE tenant=? AND (?='' OR status=?) "
-                 "AND (?=0 OR json_extract(risk,'$.category') IN ('medium','high')) "
-                 "AND (?='' OR instr(lower(filename),lower(?))>0 "
-                 "OR instr(lower(coalesce(json_extract(extracted,'$.invoice_number'),'')),lower(?))>0)")
+                 f"AND (?=0 OR {category} IN ('medium','high')) "
+                 f"AND (?='' OR {database.contains('filename')} OR {number_match})")
         args = (identity.tenant, status, status, int(flagged), q, q, q)
         with request.app.state.db.open() as db:
             items = db.execute(f"SELECT {INVOICE_COLUMNS} {query} ORDER BY created_at DESC,id LIMIT ? OFFSET ?",
@@ -367,15 +369,18 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
     @app.get("/api/overview")
     def overview(request: Request, identity: Annotated[Principal, Depends(principal)]):
         tenant = identity.tenant
-        with request.app.state.db.open() as db:
+        database = request.app.state.db
+        category = database.json_text("risk", "category")
+        advisory = database.json_text("risk", "advisory")
+        with database.open() as db:
             counts = dict(db.execute("SELECT status,count(*) FROM invoices WHERE tenant=? GROUP BY status", (tenant,)))
             aggregate = db.execute(
                 "SELECT coalesce(sum(CASE WHEN reverses IS NULL THEN cents ELSE -cents END),0) "
                 "FROM payments WHERE tenant=?", (tenant,)
             ).fetchone()[0]
             risk_counts = dict(db.execute(
-                "SELECT json_extract(risk,'$.category'),count(*) FROM invoices WHERE tenant=? AND risk IS NOT NULL "
-                "GROUP BY json_extract(risk,'$.category')", (tenant,)
+                f"SELECT {category},count(*) FROM invoices WHERE tenant=? AND risk IS NOT NULL "
+                f"GROUP BY {category}", (tenant,)
             ))
             activities = db.execute(
                 "SELECT sequence,kind,actor,at,invoice_id FROM audit WHERE tenant=? ORDER BY sequence DESC LIMIT 6", (tenant,)
@@ -385,10 +390,10 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
             ))
             processing = db.execute(
                 "SELECT avg(duration) FROM (SELECT sum(duration_ms) duration FROM agent_runs "
-                "WHERE tenant=? GROUP BY invoice_id)", (tenant,),
+                "WHERE tenant=? GROUP BY invoice_id) AS invoice_durations", (tenant,),
             ).fetchone()[0]
             tokens, cost, measured = 0, Decimal("0"), 0
-            for (raw,) in db.execute("SELECT json_extract(risk,'$.advisory') FROM invoices "
+            for (raw,) in db.execute(f"SELECT {advisory} FROM invoices "
                                      "WHERE tenant=? AND risk IS NOT NULL", (tenant,)):
                 if not raw:
                     continue
@@ -408,7 +413,7 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
                     "notifications_count": db.execute("SELECT count(*) FROM notifications WHERE tenant=?", (tenant,)).fetchone()[0],
                     "stopped": stopped(db, tenant), **health(request)}
 
-    def paginated(db: sqlite3.Connection, source: str, columns: str, tenant: str, order: str,
+    def paginated(db: Connection, source: str, columns: str, tenant: str, order: str,
                   limit: int, offset: int) -> dict:
         rows = db.execute(f"SELECT {columns} FROM {source} WHERE tenant=? ORDER BY {order} LIMIT ? OFFSET ?",
                           (tenant, limit, offset))
@@ -452,10 +457,11 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
               limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0, le=100000),
               kind: str = Query("", max_length=60), q: str = Query("", max_length=100)):
         require(identity, "admin", "auditor", "compliance")
+        database = request.app.state.db
+        invoice_match = database.contains("coalesce(invoice_id,'')")
         where = (
             "FROM audit WHERE tenant=? AND (?='' OR kind=?) AND "
-            "(?='' OR instr(lower(actor),lower(?))>0 OR instr(lower(kind),lower(?))>0 OR "
-            "instr(lower(coalesce(invoice_id,'')),lower(?))>0)"
+            f"(?='' OR {database.contains('actor')} OR {database.contains('kind')} OR {invoice_match})"
         )
         args = (identity.tenant, kind, kind, q, q, q, q)
         with request.app.state.db.open() as db:

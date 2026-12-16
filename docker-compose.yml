@@ -4,13 +4,12 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-      args:
-        CUSTODIAN_VECTOR: ${CUSTODIAN_VECTOR_BUILD:-0}
     init: true
     ports:
       - "127.0.0.1:8000:8000"
     environment:
       CUSTODIAN_DB: /data/custodian.db
+      CUSTODIAN_STATE_DSN: ${CUSTODIAN_STATE_DSN:-}
       CUSTODIAN_DEMO: ${CUSTODIAN_DEMO:-1}
       CUSTODIAN_ENGINE: ${CUSTODIAN_ENGINE:-auto}
       CUSTODIAN_RETRY_DELAY_MS: ${CUSTODIAN_RETRY_DELAY_MS:-250}
@@ -135,6 +134,21 @@ services:
       timeout: 3s
       retries: 12
     mem_limit: 512m
+  state-db:
+    image: postgres:17.12
+    profiles: [postgres]
+    environment:
+      POSTGRES_DB: custodian_state
+      POSTGRES_USER: custodian_state
+      POSTGRES_PASSWORD: ${CUSTODIAN_STATE_PASSWORD:-}
+    volumes:
+      - state-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, custodian_state, -d, custodian_state]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 512m
   grafana:
     image: grafana/grafana:13.4.0
     profiles: [monitoring]
@@ -162,4 +176,5 @@ volumes:
   prometheus-data:
   grafana-data:
   vector-data:
+  state-data:
   keycloak-data:

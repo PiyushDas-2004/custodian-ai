@@ -86,3 +86,13 @@ All four hosted workflows passed on the tagged source commit `6022d32`. Standard
 ## Pending verification
 
 Verification covers the loopback development profiles in hosted Linux. Production TLS, external identity federation, monitoring retention at scale, and external model providers were outside these checks. [Evaluation report](EVALUATION_REPORT.md) · [Native benchmark](benchmarks/NATIVE_API.md)
+
+## PostgreSQL workflow and ledger state
+
+On 16 December 2026, the Windows backend suite passed 42 tests against local PostgreSQL 17.12 with `python -m pytest backend/tests -q -s --tb=short` and a disposable `CUSTODIAN_TEST_STATE_DSN`. Three optional OCR cases and one pgvector case were skipped in that local invocation.
+
+- The offline CLI imported 3 invoices, 2 existing review decisions, 2 payment records, 4 ledger entries, 18 audit events, 32 checkpoints and 61 pending or historical checkpoint writes. The test compared every application table, checked the original SQLite file hashes, compared the pending workflow's checkpoint history and verified the audit-chain prefix.
+- A compliance approval paused after escalation and an approval already queued by another tenant both resumed after API restart. Two workers dispatched the two cases concurrently. Simultaneous submissions for the pending review returned HTTP 200 and 409. Each case posted exactly one reconciled sandbox payment. The original reversal remained idempotent and tenant isolation held.
+- An incomplete checkpoint backup was rejected. A deliberately invalid checkpoint ID triggered rollback after application rows had been copied, and all destination data tables remained empty. A second import into the populated destination was rejected.
+
+The cutover drill used synthetic data in an isolated database. See the [deployment runbook](DEPLOYMENT.md#postgresql-workflow-and-ledger-state) for the maintenance window and empty-target requirements.

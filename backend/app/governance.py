@@ -2,13 +2,12 @@ import hashlib
 import os
 import re
 import secrets
-import sqlite3
 import time
 from dataclasses import dataclass
 
 import httpx
 
-from app.database import record
+from app.database import Connection, Row, record
 
 ROLES = frozenset({"operator", "manager", "compliance", "auditor", "analyst", "admin"})
 REVIEW_ROLES = {"standard": {"manager", "compliance"}, "senior": {"manager"}, "compliance": {"compliance"}}
@@ -39,7 +38,7 @@ def demo_enabled() -> bool:
     return os.getenv("CUSTODIAN_DEMO", "1") == "1"
 
 
-def new_session(db: sqlite3.Connection, role: str, tenant: str = "demo") -> tuple[str, Principal]:
+def new_session(db: Connection, role: str, tenant: str = "demo") -> tuple[str, Principal]:
     token = secrets.token_urlsafe(32)
     identity = Principal(f"demo-{role}", tenant, role)
     db.execute("DELETE FROM demo_sessions WHERE expires<=?", (int(time.time()),))
@@ -53,7 +52,7 @@ def token_digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def authenticate(db: sqlite3.Connection, token: str) -> Principal:
+def authenticate(db: Connection, token: str) -> Principal:
     if demo_enabled():
         row = db.execute("SELECT * FROM demo_sessions WHERE digest=? AND expires>?",
                          (token_digest(token), int(time.time()))).fetchone()
@@ -114,7 +113,7 @@ def external_policy(action: str, **payload: object) -> None:
         raise Denied("Policy blocked the operation")
 
 
-def review_denial(invoice: sqlite3.Row, identity: Principal) -> str | None:
+def review_denial(invoice: Row, identity: Principal) -> str | None:
     if invoice["tenant"] != identity.tenant or invoice["submitted_by"] == identity.subject:
         return "Independent reviewer required"
     if identity.role not in REVIEW_ROLES.get(invoice["route"], set()):
@@ -122,7 +121,7 @@ def review_denial(invoice: sqlite3.Row, identity: Principal) -> str | None:
     return None
 
 
-def check_review(invoice: sqlite3.Row, identity: Principal, action: str) -> None:
+def check_review(invoice: Row, identity: Principal, action: str) -> None:
     if denial := review_denial(invoice, identity):
         raise Denied(denial)
     external_policy("review", role=identity.role, route=invoice["route"], independent=True, decision=action)
