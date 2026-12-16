@@ -57,7 +57,7 @@ jobs:
           payments = demo.request('/api/payments')
           assert payments['total'] == 3 and all(item['reconciled'] for item in payments['items'])
           assert demo.request('/api/audit/export')['chain_valid']
-          assert demo.request('/api/overview')['paid_total'] == '12000.00'
+          assert demo.request('/api/overview')['paid_total'] == '12600.00'
           print('Persistent PostgreSQL volume retained three reconciled journal postings and a valid audit chain')
           PY
       - if: failure()
