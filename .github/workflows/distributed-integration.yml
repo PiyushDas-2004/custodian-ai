@@ -1,0 +1,59 @@
+name: Redis and Celery workflow processing
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/distributed-integration.yml'
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'infrastructure/distributed/**'
+      - 'scripts/distributed_smoke.py'
+      - 'scripts/fixtures/worker_faults.py'
+      - 'scripts/workflow_smoke.py'
+  pull_request:
+    paths:
+      - '.github/workflows/distributed-integration.yml'
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'infrastructure/distributed/**'
+      - 'scripts/distributed_smoke.py'
+      - 'scripts/fixtures/worker_faults.py'
+      - 'scripts/workflow_smoke.py'
+permissions:
+  contents: read
+jobs:
+  worker-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      COMPOSE_FILE: docker-compose.yml:infrastructure/distributed/compose.test.yml
+      CUSTODIAN_DEMO: "1"
+      CUSTODIAN_ENGINE: langgraph
+      CUSTODIAN_DISPATCH: celery
+      CUSTODIAN_TEST_DISTRIBUTED: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure disposable credentials
+        run: |
+          state_password="$(openssl rand -hex 24)"
+          redis_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$state_password"
+          echo "::add-mask::$redis_password"
+          echo "CUSTODIAN_STATE_PASSWORD=$state_password" >> "$GITHUB_ENV"
+          echo "CUSTODIAN_STATE_DSN=postgresql://custodian_state:$state_password@state-db:5432/custodian_state" >> "$GITHUB_ENV"
+          echo "CUSTODIAN_REDIS_PASSWORD=$redis_password" >> "$GITHUB_ENV"
+          echo "CUSTODIAN_REDIS_URL=redis://:$redis_password@redis:6379/0" >> "$GITHUB_ENV"
+      - name: Start PostgreSQL, Redis, and two Celery workers
+        run: |
+          docker compose --profile distributed config --quiet
+          docker compose build api
+          docker compose --profile distributed up --no-build -d --wait --scale worker=2 api beat worker
+          docker compose exec -T redis redis-server --version
+          docker compose exec -T api celery --version
+      - name: Verify worker failure, replay, and ledger integrity
+        run: python scripts/distributed_smoke.py
+      - if: failure()
+        run: docker compose --profile distributed logs --tail 250 api worker beat redis state-db
+      - if: always()
+        run: docker compose --profile distributed down --volumes
