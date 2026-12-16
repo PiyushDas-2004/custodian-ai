@@ -64,6 +64,11 @@
       "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49837813139"
     },
     {
+      "id": "redis-celery-workflow-processing",
+      "status": "verified",
+      "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49855436641"
+    },
+    {
       "id": "advanced-workload-integrations",
       "status": "not_implemented",
       "evidence": "docs/LIMITATIONS.md"

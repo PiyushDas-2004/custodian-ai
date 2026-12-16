@@ -112,3 +112,21 @@ The public `v0.3.0` tag points to `e8fa110570b6c03656f2fadf7be24f890d77ee51`. Al
 - The packaged PostgreSQL 17.12 cutover passed in 2.02 seconds with the same import counts as the earlier drill. It also verified the existing volume after recreating the database container. [PostgreSQL cutover](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851750419)
 - All six standard jobs passed, including 41 backend tests with five integration skips and four browser tests. Python dependency auditing reported no known vulnerabilities. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851750096)
 - The enterprise and monitoring, pgvector, and LiteLLM profiles passed. LiteLLM used local Ollama inference. [Enterprise and monitoring](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851749578) · [pgvector](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851750141) · [LiteLLM advisory](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851749857)
+
+## Redis and Celery workflow processing
+
+The local default backend suite passed 41 tests, with five optional integration skips. The SQLite-to-PostgreSQL cutover regression passed separately on PostgreSQL 17.12 in 14.07 seconds with the new per-invoice execution lock in place. Ruff, mypy, and workflow lint passed locally.
+
+The first hosted attempt stopped before the test because the API started while PostgreSQL was still initializing. The workflow now waits for the PostgreSQL and Redis health checks before starting the API and workers. [Initial startup failure](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49854899541)
+
+On 16 December 2026, the hosted Docker run passed `python scripts/distributed_smoke.py` in 14 seconds on `08166b6`. The stack ran PostgreSQL 17.12, Redis 8.8.6, Celery 5.7.0, one Beat scheduler, and two worker containers. [Hosted worker recovery](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49855436641)
+
+- A worker process exited before payment. Redis redelivered the task, and the scanner recovered the invoice after the test advanced its lease timestamp. The default lease remains five minutes.
+- While Redis was stopped, concurrent approval submissions returned HTTP 200 and 409 and left one queued approval. After Redis restarted, a transient payment error triggered a retry. The worker then committed the payment and exited before acknowledging its task. Redis redelivered that task as well.
+- Four additional replayed tasks left exactly one approval, two reconciled payments for two invoices, four balanced ledger entries, one payment audit event per invoice, and a valid audit chain.
+
+All six workflows passed on `08166b6`. The standard workflow passed all six jobs, including 41 backend tests with five integration skips and four browser tests. The Python dependency audit reported no known vulnerabilities. The PostgreSQL cutover and pgvector profiles also passed. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49855436772) · [PostgreSQL cutover](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49855488045) · [pgvector](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49855490315)
+
+The enterprise and monitoring profile passed on an independent run after an earlier attempt stalled in its Chromium step. The LiteLLM profile passed with local Ollama inference. [Enterprise and monitoring](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49856737247) · [LiteLLM advisory](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49855494739)
+
+The scenarios used synthetic invoices and a sandbox ledger. Production throughput, failover, and multi-replica API operation remain unverified. [Deployment runbook](DEPLOYMENT.md#distributed-redis-and-celery-workers)
