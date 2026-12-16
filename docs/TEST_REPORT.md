@@ -130,3 +130,11 @@ All six workflows passed on `08166b6`. The standard workflow passed all six jobs
 The enterprise and monitoring profile passed on an independent run after an earlier attempt stalled in its Chromium step. The LiteLLM profile passed with local Ollama inference. [Enterprise and monitoring](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49856737247) · [LiteLLM advisory](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49855494739)
 
 The scenarios used synthetic invoices and a sandbox ledger. Production throughput, failover, and multi-replica API operation remain unverified. [Deployment runbook](DEPLOYMENT.md#distributed-redis-and-celery-workers)
+
+## v0.4.0 release verification
+
+The public `v0.4.0` tag points to `d1636994f525e5f9f9daa471c00a4bdf7c49b42a`. All six hosted workflows passed on that exact commit. [GitHub release](https://github.com/PiyushDas-2004/custodian-ai/releases/tag/v0.4.0)
+
+- The packaged Redis and Celery recovery test passed in 13 seconds. Worker exits before and after payment, a broker outage, and four deliberate replays left one approval, two reconciled sandbox payments, four balanced ledger entries, and a valid audit chain. [Hosted worker recovery](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49858405596)
+- All six standard jobs passed, including 41 backend tests with five integration skips and four browser tests. The Python dependency audit reported no known vulnerabilities. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49858405672)
+- The PostgreSQL cutover, pgvector, enterprise and monitoring, and LiteLLM profiles passed. LiteLLM used local Ollama inference. [PostgreSQL cutover](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49858405463) · [pgvector](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49858405783) · [Enterprise and monitoring](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49858405864) · [LiteLLM advisory](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49858405627)

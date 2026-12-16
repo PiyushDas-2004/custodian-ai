@@ -19,3 +19,5 @@ The PostgreSQL 17.12 cutover imported three invoices, two recorded decisions, 32
 All five hosted workflows passed on the exact public `v0.3.0` release commit. The packaged PostgreSQL cutover passed in 2.02 seconds and confirmed persistence after container replacement. [Release verification](../docs/TEST_REPORT.md#v030-release-verification)
 
 The two-worker Redis and Celery smoke passed under hosted Docker. Worker loss before and after payment commit, a Redis outage, and four deliberate replays left one approval, two reconciled payments, four balanced ledger entries, and a valid audit chain. [Distributed verification](../docs/TEST_REPORT.md#redis-and-celery-workflow-processing)
+
+All six hosted workflows passed on the public `v0.4.0` release commit. The packaged worker recovery test passed in 13 seconds and confirmed the same approval and ledger counts. [Release verification](../docs/TEST_REPORT.md#v040-release-verification)
