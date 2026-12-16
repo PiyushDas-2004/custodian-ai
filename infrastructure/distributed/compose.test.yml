@@ -1,4 +1,8 @@
 services:
+  api:
+    ports: !override
+      - target: 8000
+        host_ip: 127.0.0.1
   worker:
     command: [celery, -A, 'app.tasks:app', worker, --loglevel=INFO, --concurrency=1, --include=worker_faults]
     volumes:

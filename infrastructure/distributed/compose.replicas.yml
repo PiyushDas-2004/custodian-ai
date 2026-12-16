@@ -1,0 +1,22 @@
+services:
+  api:
+    ports: !reset []
+    volumes: !reset []
+    environment:
+      CUSTODIAN_DISPATCH: celery
+  api-gateway:
+    image: haproxy:3.2.28-alpine
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./infrastructure/distributed/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+  web:
+    environment:
+      FRONTEND_BACKEND_URL: http://api-gateway:8000
+    depends_on:
+      api-gateway:
+        condition: service_started

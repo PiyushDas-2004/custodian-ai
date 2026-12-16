@@ -114,6 +114,18 @@ The API commits intake and approvals to PostgreSQL. Beat schedules scans for eli
 
 Use a dedicated Redis broker and a PostgreSQL connection that supports session advisory locks. The default local dispatcher remains available through `CUSTODIAN_DISPATCH=local`. The distributed profile uses a single scheduler and broker and retains the serialized PostgreSQL write path. Production throughput, broker failover, and database failover remain unverified.
 
+### Multiple API replicas on one Compose host
+
+Use the replica overlay with the distributed profile and Docker Compose 2.24.4 or newer. The overlay enables Celery dispatch on each API, removes the per-container host port and SQLite volume, and publishes a single loopback API address through HAProxy. The gateway resolves replicas on the Compose network and routes requests to replicas that pass `/ready`. Use the same Compose files for subsequent start and stop commands.
+
+```sh
+docker compose -f docker-compose.yml -f infrastructure/distributed/compose.replicas.yml --profile distributed up -d --wait state-db redis
+docker compose -f docker-compose.yml -f infrastructure/distributed/compose.replicas.yml --profile distributed build api web
+docker compose -f docker-compose.yml -f infrastructure/distributed/compose.replicas.yml --profile distributed up --no-build -d --wait --scale api=2 --scale worker=2 api api-gateway web beat worker
+```
+
+The API is available at `http://127.0.0.1:8000`. API replicas share PostgreSQL-backed sessions and invoice state. Each replica keeps its own HTTP metrics and in-memory request limits. The gateway is a single instance for loopback use. Its configuration supports up to eight API replicas, and the integration exercises two. Production ingress, TLS, throughput, and database, broker, or gateway high availability are outside this verification.
+
 Hosted CI verified the documented startup sequence and retrieval after database container replacement. [Test report](TEST_REPORT.md#postgresql-and-pgvector-compose-profile)
 
 ## Live model mode
