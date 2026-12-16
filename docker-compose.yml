@@ -1,15 +1,18 @@
 name: custodian-ai
 services:
   api:
+    image: ${COMPOSE_PROJECT_NAME:-custodian-ai}-api
     build:
       context: .
       dockerfile: backend/Dockerfile
     init: true
     ports:
       - "127.0.0.1:8000:8000"
-    environment:
+    environment: &api-environment
       CUSTODIAN_DB: /data/custodian.db
       CUSTODIAN_STATE_DSN: ${CUSTODIAN_STATE_DSN:-}
+      CUSTODIAN_DISPATCH: ${CUSTODIAN_DISPATCH:-local}
+      CUSTODIAN_REDIS_URL: ${CUSTODIAN_REDIS_URL:-}
       CUSTODIAN_DEMO: ${CUSTODIAN_DEMO:-1}
       CUSTODIAN_ENGINE: ${CUSTODIAN_ENGINE:-auto}
       CUSTODIAN_RETRY_DELAY_MS: ${CUSTODIAN_RETRY_DELAY_MS:-250}
@@ -136,7 +139,7 @@ services:
     mem_limit: 512m
   state-db:
     image: postgres:17.12
-    profiles: [postgres]
+    profiles: [postgres, distributed]
     environment:
       POSTGRES_DB: custodian_state
       POSTGRES_USER: custodian_state
@@ -149,6 +152,46 @@ services:
       timeout: 3s
       retries: 12
     mem_limit: 512m
+  redis:
+    image: redis:8.8.6-alpine
+    profiles: [distributed]
+    environment:
+      REDISCLI_AUTH: ${CUSTODIAN_REDIS_PASSWORD:-}
+    command: [sh, -ec, 'test -n "$$REDISCLI_AUTH"; exec docker-entrypoint.sh redis-server --appendonly yes --requirepass "$$REDISCLI_AUTH"']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD-SHELL, 'redis-cli ping | grep -qx PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 256m
+  worker:
+    image: ${COMPOSE_PROJECT_NAME:-custodian-ai}-api
+    profiles: [distributed]
+    init: true
+    command: [celery, -A, 'app.tasks:app', worker, --loglevel=INFO, --concurrency=1]
+    environment: *api-environment
+    depends_on:
+      state-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stop_grace_period: 250s
+    mem_limit: 1g
+    security_opt: [no-new-privileges:true]
+  beat:
+    image: ${COMPOSE_PROJECT_NAME:-custodian-ai}-api
+    profiles: [distributed]
+    init: true
+    command: [celery, -A, 'app.tasks:app', beat, --loglevel=INFO, --schedule=/tmp/custodian-beat]
+    environment:
+      CUSTODIAN_REDIS_URL: ${CUSTODIAN_REDIS_URL:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: 256m
+    security_opt: [no-new-privileges:true]
   grafana:
     image: grafana/grafana:13.4.0
     profiles: [monitoring]
@@ -177,4 +220,5 @@ volumes:
   grafana-data:
   vector-data:
   state-data:
+  redis-data:
   keycloak-data:

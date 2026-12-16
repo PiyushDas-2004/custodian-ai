@@ -24,6 +24,8 @@ from app.rag import search
 LOGGER = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
 LEASE = timedelta(minutes=5)
+QUEUE_READY = ("((i.status='queued' AND (i.active_at IS NULL OR i.active_at<=?)) OR "
+               "(i.status='processing' AND i.active_at<?))")
 
 
 class State(TypedDict, total=False):
@@ -319,12 +321,39 @@ class Workflow:
             self.instrument("sandbox_payment", self.payment)(state)
         self.instrument("notification_reporting", self.reporting)(state)
 
-    def run_once(self) -> bool:
+    def ready_invoices(self, limit: int = 16) -> list[str]:
+        current = datetime.now(UTC)
+        with self.db.open() as db:
+            rows = db.execute(
+                "SELECT i.id FROM invoices i LEFT JOIN switches s ON s.tenant=i.tenant "
+                f"WHERE ((coalesce(s.stopped,0)=0 AND i.attempts<?) OR "
+                f"(i.status='processing' AND i.attempts>=?)) AND {QUEUE_READY} "
+                "ORDER BY i.created_at,i.id LIMIT ?",
+                (MAX_ATTEMPTS, MAX_ATTEMPTS, current.isoformat(timespec="milliseconds"),
+                 (current - LEASE).isoformat(timespec="milliseconds"), limit),
+            )
+            return [row[0] for row in rows]
+
+    def run_once(self, invoice_id: str | None = None) -> bool:
+        if not self.db.dsn:
+            if invoice_id is not None:
+                raise ValueError("Targeted workflow execution requires PostgreSQL")
+            return self._run_claimed()
+        for candidate in [invoice_id] if invoice_id is not None else self.ready_invoices():
+            with self.db.workflow_lock(candidate) as acquired:
+                if acquired and self._run_claimed(candidate):
+                    return True
+        return False
+
+    def _run_claimed(self, target: str | None = None) -> bool:
         current = datetime.now(UTC)
         expiry = (current - LEASE).isoformat(timespec="milliseconds")
+        filter_target = " AND i.id=?" if target is not None else ""
+        target_params = (target,) if target is not None else ()
         with self.db.open(write=True) as db:
-            expired = db.execute("SELECT id,tenant FROM invoices WHERE status='processing' "
-                                 "AND active_at<? AND attempts>=?", (expiry, MAX_ATTEMPTS)).fetchall()
+            expired = db.execute("SELECT i.id,i.tenant FROM invoices i WHERE i.status='processing' "
+                                 f"AND i.active_at<? AND i.attempts>=?{filter_target}",
+                                 (expiry, MAX_ATTEMPTS, *target_params)).fetchall()
             for exhausted in expired:
                 db.execute("UPDATE invoices SET status='failed',updated_at=? WHERE id=?", (now(), exhausted["id"]))
                 record(db, exhausted["tenant"], exhausted["id"], "supervisor", "workflow_failure",
@@ -332,11 +361,9 @@ class Workflow:
                 notify(db, exhausted["tenant"], exhausted["id"], "failed", "Processing lease expired")
             row = db.execute(
                 "SELECT i.* FROM invoices i LEFT JOIN switches s ON s.tenant=i.tenant "
-                "WHERE coalesce(s.stopped,0)=0 AND i.attempts<? AND "
-                "((i.status='queued' AND (i.active_at IS NULL OR i.active_at<=?)) OR "
-                f"(i.status='processing' AND i.active_at<?)) ORDER BY i.created_at,"
+                f"WHERE coalesce(s.stopped,0)=0 AND i.attempts<? AND {QUEUE_READY}{filter_target} ORDER BY i.created_at,"
                 f"{'i.id' if self.db.dsn else 'i.rowid'} LIMIT 1",
-                (MAX_ATTEMPTS, current.isoformat(timespec="milliseconds"), expiry),
+                (MAX_ATTEMPTS, current.isoformat(timespec="milliseconds"), expiry, *target_params),
             ).fetchone()
             if row is None:
                 return False

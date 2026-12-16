@@ -98,6 +98,22 @@ For an existing SQLite deployment, use a maintenance window and an empty Postgre
 
 Application rows and translated LangGraph checkpoints commit together. The importer opens the SQLite files read-only, requires an empty target, and rejects missing workflow state and incompatible engine choices for in-flight cases. Keep the SQLite backup for rollback before reopening access. After PostgreSQL accepts writes, switching the DSN back would discard those changes from the active deployment. Plan recovery from a PostgreSQL backup at that point. PostgreSQL currently serializes writes with a transaction-level advisory lock to preserve settlement and audit ordering.
 
+## Distributed Redis and Celery workers
+
+The optional `distributed` profile runs Redis, one Celery Beat scheduler, and scalable Celery workers against PostgreSQL. Set the PostgreSQL variables above and add `CUSTODIAN_DISPATCH=celery`, `CUSTODIAN_REDIS_PASSWORD`, and `CUSTODIAN_REDIS_URL=redis://:<url-encoded-password>@redis:6379/0` to the untracked `.env`. If switching an existing deployment, stop its API and workers first. For existing SQLite data, finish the PostgreSQL cutover above before enabling distributed dispatch.
+
+```sh
+docker compose --profile distributed up -d --wait state-db redis
+docker compose build api
+docker compose --profile distributed up --no-build -d --wait --scale worker=2 api web beat worker
+```
+
+Run one Beat instance per deployment. Use the same state DSN and workflow configuration for all workers. Redis and PostgreSQL use the internal Compose network. A native deployment can use a private `rediss://` endpoint and run `celery -A app.tasks:app worker --loglevel=INFO` and `celery -A app.tasks:app beat --loglevel=INFO` from `backend`.
+
+The API commits intake and approvals to PostgreSQL. Beat schedules scans for eligible invoices every two seconds, and broker messages carry only invoice IDs and task metadata. Each worker takes a PostgreSQL session advisory lock for the invoice before claiming it. A task delivered again checks current invoice state before execution. The existing retry budget, independent approval checks, and database settlement constraints still apply. An interrupted claim can be reclaimed after its five-minute lease, and dispatch resumes after the broker returns. PostgreSQL state and checkpoints are the records needed to recover pending work.
+
+Use a dedicated Redis broker and a PostgreSQL connection that supports session advisory locks. The default local dispatcher remains available through `CUSTODIAN_DISPATCH=local`. The distributed profile uses a single scheduler and broker and retains the serialized PostgreSQL write path. Production throughput, broker failover, and database failover remain unverified.
+
 Hosted CI verified the documented startup sequence and retrieval after database container replacement. [Test report](TEST_REPORT.md#postgresql-and-pgvector-compose-profile)
 
 ## Live model mode

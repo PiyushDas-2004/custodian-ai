@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS demo_sessions (
 JSON_COLUMNS = {"extracted", "findings", "risk", "citations", "detail", "approval"}
 IDENTITY_COLUMNS = {"decisions": "id", "ledger": "id", "notifications": "id", "agent_runs": "id"}
 STATE_LOCK = 476593031
+WORKFLOW_LOCK_NAMESPACE = 476593032
 DATABASE_ERRORS = (sqlite3.Error, psycopg.Error)
 
 
@@ -178,6 +179,15 @@ class Database:
         else:
             with self.open_sqlite(write) as sqlite:
                 yield sqlite
+
+    @contextmanager
+    def workflow_lock(self, invoice_id: str) -> Iterator[bool]:
+        """Keep a PostgreSQL session lock for the lifetime of one graph execution."""
+        with psycopg.connect(self.dsn, autocommit=True, connect_timeout=5) as connection:
+            row = connection.execute("SELECT pg_try_advisory_lock(%s, hashtext(%s))",
+                                     (WORKFLOW_LOCK_NAMESPACE, invoice_id)).fetchone()
+            assert row is not None
+            yield row[0]
 
     @contextmanager
     def open_sqlite(self, write: bool = False) -> Iterator[sqlite3.Connection]:

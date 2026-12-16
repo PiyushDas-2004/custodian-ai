@@ -1,0 +1,5 @@
+services:
+  worker:
+    command: [celery, -A, 'app.tasks:app', worker, --loglevel=INFO, --concurrency=1, --include=worker_faults]
+    volumes:
+      - ./scripts/fixtures/worker_faults.py:/srv/backend/worker_faults.py:ro

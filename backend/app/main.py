@@ -90,10 +90,15 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db = database or configured_db()
+        dispatch = os.getenv("CUSTODIAN_DISPATCH", "local")
+        if dispatch not in {"local", "celery"}:
+            raise ValueError("Unknown CUSTODIAN_DISPATCH")
+        if dispatch == "celery" and (not db.dsn or not os.getenv("CUSTODIAN_REDIS_URL")):
+            raise ValueError("Celery dispatch requires CUSTODIAN_STATE_DSN and CUSTODIAN_REDIS_URL")
         app.state.db = db
         app.state.workflow = Workflow(db)
         signal = Event()
-        worker = app.state.workflow.start(signal) if start_worker else None
+        worker = app.state.workflow.start(signal) if start_worker and dispatch == "local" else None
         try:
             yield
         finally:
