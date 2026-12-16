@@ -467,7 +467,7 @@ export function InvoiceDrawer({
   );
   const [previewError, setPreviewError] = useState<Error | null>(null);
   const invoice = useQuery({
-    queryKey: ["invoice", id],
+    queryKey: ["invoice", id, session.tenant, session.subject, session.role],
     queryFn: () => api<Invoice>("/invoices/" + id, session.token),
     refetchInterval: (query) =>
       ["queued", "processing"].includes(query.state.data?.status ?? "")
