@@ -124,7 +124,7 @@ docker compose -f docker-compose.yml -f infrastructure/distributed/compose.repli
 docker compose -f docker-compose.yml -f infrastructure/distributed/compose.replicas.yml --profile distributed up --no-build -d --wait --scale api=2 --scale worker=2 api api-gateway web beat worker
 ```
 
-The API is available at `http://127.0.0.1:8000`. API replicas share PostgreSQL-backed sessions and invoice state. Each replica keeps its own HTTP metrics and in-memory request limits. The gateway is a single instance for loopback use. Its configuration supports up to eight API replicas, and the integration exercises two. Production ingress, TLS, throughput, and database, broker, or gateway high availability are outside this verification.
+The API is available at `http://127.0.0.1:8000`. API replicas share PostgreSQL-backed demo sessions and invoice state. The gateway can retry a failed backend connection once before sending the request. Each replica keeps its own HTTP metrics and in-memory request limits. The gateway is a single instance for loopback use. Its configuration supports up to eight API replicas, and the integration exercises two. Production ingress, TLS, throughput, and database, broker, or gateway high availability are outside this verification.
 
 Hosted CI verified the documented startup sequence and retrieval after database container replacement. [Test report](TEST_REPORT.md#postgresql-and-pgvector-compose-profile)
 

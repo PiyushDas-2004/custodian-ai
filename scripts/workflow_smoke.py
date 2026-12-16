@@ -27,10 +27,10 @@ class Demo:
         except HTTPError as error:
             result = error
         with result:
-            payload = json.load(result)
             if result.code != status:
-                raise RuntimeError(f"{path} returned {result.code}, expected {status}: {payload}")
-            return payload
+                body = result.read(512).decode(errors="replace")
+                raise RuntimeError(f"{path} returned {result.code}, expected {status}: {body}")
+            return json.load(result)
 
     def assume(self, role: str) -> None:
         self.token = self.request("/api/auth/demo", {"role": role})["token"]

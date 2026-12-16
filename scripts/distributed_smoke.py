@@ -148,7 +148,6 @@ for invoice_id in sys.argv[1:] * 2:
 
     subprocess.run(["docker", "stop", "--time", "5", api_containers[0]], check=True, timeout=20,
                    stdout=subprocess.DEVNULL)
-    wait_ready(demo)
     assert demo.request(reversal_path, reason) == reversals[0]
     reversed_case = demo.request(f"/api/invoices/{high}")
     assert reversed_case["status"] == "reversed"
