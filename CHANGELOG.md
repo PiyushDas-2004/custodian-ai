@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Add the optional `distributed` Compose profile with Redis, Celery Beat, and scalable Celery workers backed by PostgreSQL.
+- Lock workflow execution per invoice in PostgreSQL so a redelivered task checks the current state before it can advance a case.
+- Verify recovery before and after payment commit, approval during a broker outage, and ledger integrity after replay.
+
+See the [deployment runbook](docs/DEPLOYMENT.md#distributed-redis-and-celery-workers), [executed tests](docs/TEST_REPORT.md#redis-and-celery-workflow-processing), and [limitations](docs/LIMITATIONS.md).
+
 ## 0.3.0
 
 - Add PostgreSQL for application state, approvals, the sandbox ledger, audit history, and LangGraph checkpoints. SQLite remains the default.
