@@ -47,6 +47,7 @@ jobs:
       - name: Start PostgreSQL, Redis, and two Celery workers
         run: |
           docker compose --profile distributed config --quiet
+          docker compose --profile distributed up -d --wait state-db redis
           docker compose build api
           docker compose --profile distributed up --no-build -d --wait --scale worker=2 api beat worker
           docker compose exec -T redis redis-server --version
