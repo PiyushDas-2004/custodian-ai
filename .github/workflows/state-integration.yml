@@ -1,0 +1,66 @@
+name: PostgreSQL workflow and ledger
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/state-integration.yml'
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'scripts/workflow_smoke.py'
+  pull_request:
+    paths:
+      - '.github/workflows/state-integration.yml'
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - 'scripts/workflow_smoke.py'
+permissions:
+  contents: read
+jobs:
+  cutover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CUSTODIAN_DEMO: "1"
+      CUSTODIAN_ENGINE: langgraph
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure disposable PostgreSQL credentials
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "CUSTODIAN_STATE_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "CUSTODIAN_STATE_DSN=postgresql://custodian_state:$password@state-db:5432/custodian_state" >> "$GITHUB_ENV"
+      - name: Start PostgreSQL and build the API
+        run: |
+          docker compose --profile postgres config --quiet
+          docker compose --profile postgres up -d --wait state-db
+          docker compose exec -T state-db postgres --version
+          docker compose build api
+      - name: Verify migration and resume the approval
+        run: |
+          docker compose run --rm --no-deps \
+            -e CUSTODIAN_TEST_STATE_DSN="$CUSTODIAN_STATE_DSN" \
+            -v "$PWD/backend/tests:/srv/backend/tests:ro" api sh -ec '
+              python -m pip install --disable-pip-version-check --target /tmp/test-deps "pytest>=8,<10"
+              PYTHONPATH=/srv/backend:/tmp/test-deps python -m pytest -q -s -p no:cacheprovider tests/test_postgres_state.py
+            '
+      - name: Verify the packaged API after recreating PostgreSQL
+        run: |
+          docker compose rm -sf state-db
+          docker compose --profile postgres up -d --wait state-db
+          docker compose up -d --wait api
+          PYTHONPATH=scripts python - <<'PY'
+          from workflow_smoke import Demo
+          demo = Demo('http://127.0.0.1:8000')
+          demo.assume('auditor')
+          payments = demo.request('/api/payments')
+          assert payments['total'] == 3 and all(item['reconciled'] for item in payments['items'])
+          assert demo.request('/api/audit/export')['chain_valid']
+          assert demo.request('/api/overview')['paid_total'] == '12000.00'
+          print('Persistent PostgreSQL volume retained three reconciled journal postings and a valid audit chain')
+          PY
+      - if: failure()
+        run: docker compose --profile postgres logs api state-db
+      - if: always()
+        run: docker compose --profile postgres down --volumes
