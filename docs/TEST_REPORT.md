@@ -73,6 +73,16 @@ The hosted Docker job on `2b66f7a` verified the signed LiteLLM **1.113.1** image
 
 In the first live run, the model returned JSON that failed the advisory schema in JSON-object mode. Custodian rejected that output. The fix added an opt-in JSON Schema response format for compatible gateways, with application-side validation in both modes. [Initial run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48592408828) · [Deployment](DEPLOYMENT.md#live-model-mode)
 
+## v0.2.0 release verification
+
+All four hosted workflows passed on the tagged source commit `6022d32`. Standard CI passed 41 backend tests, four Chromium browser scenarios, and three packaged Tesseract tests. The standard backend step skipped four container-dependent cases, which passed in the dedicated OCR and PostgreSQL runs. The dependency audit reported no known vulnerabilities after upgrading to upstream packages that use `meteorjson`. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49830406970) · [Dependency advisory](https://trust.langchain.com/)
+
+- The workbench test displayed the recorded manager reason after settlement. Backend tests verified that submitters could see decisions and that analysts were excluded from review history.
+- The enterprise and monitoring suite passed two Chromium scenarios in 31.3 seconds. It exercised Keycloak, OPA, Prometheus, and all six Grafana panels. [Enterprise and monitoring](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49830407104)
+- The vector run stored 17 policy clauses at 256 dimensions in PostgreSQL 17.12 and passed the SQL integration test in 0.22 seconds. [PostgreSQL vector profile](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49830407067)
+- The LiteLLM run recorded 131 prompt tokens and 26 completion tokens for a schema-valid local advisory. The invalid-output and offline fallback scenarios passed. No paid provider was used. [LiteLLM advisory gateway](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49830407139)
+- A local smoke test prepared a paused high-value invoice under v0.1.0 and resumed it under the patched v0.2.0 candidate. It recorded the review and reconciled one sandbox payment.
+
 ## Pending verification
 
 Verification covers the loopback development profiles in hosted Linux. Production TLS, external identity federation, monitoring retention at scale, and external model providers were outside these checks. [Evaluation report](EVALUATION_REPORT.md) · [Native benchmark](benchmarks/NATIVE_API.md)
