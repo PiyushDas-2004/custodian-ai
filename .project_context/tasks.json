@@ -59,6 +59,11 @@
       "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545588"
     },
     {
+      "id": "postgresql-workflow-ledger-cutover",
+      "status": "verified",
+      "evidence": "https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49837813139"
+    },
+    {
       "id": "advanced-workload-integrations",
       "status": "not_implemented",
       "evidence": "docs/LIMITATIONS.md"
