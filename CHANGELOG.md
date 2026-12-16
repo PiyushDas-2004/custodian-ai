@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Add PostgreSQL for application state, approvals, the sandbox ledger, audit history, and LangGraph checkpoints. SQLite remains the default.
+- Add an offline SQLite importer that copies both state stores in one transaction and preserves in-flight approvals, audit hashes, and existing settlement records.
+- Add a PostgreSQL Compose profile and a hosted migration test that checks approval resumption, rollback, and persistence after database container replacement.
+
+See the [migration runbook](docs/DEPLOYMENT.md#postgresql-workflow-and-ledger-state), [executed tests](docs/TEST_REPORT.md#postgresql-workflow-and-ledger-state), and [limitations](docs/LIMITATIONS.md).
+
 ## 0.2.0
 
 - Display recorded decisions and reasons in the invoice workbench for the submitter and authorized reviewers or auditors. Show review actions based on the current route and role, and add a filter for reversed invoices.

@@ -104,7 +104,7 @@ def create_app(database: Database | None = None, *, start_worker: bool = True) -
             if checkpoint is not None and (worker is None or not worker.is_alive()):
                 checkpoint.close()
 
-    app = FastAPI(title="Custodian AI", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Custodian AI", version="0.3.0", lifespan=lifespan)
     origins = os.getenv("CUSTODIAN_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
                        allow_headers=["Authorization", "Content-Type"])
