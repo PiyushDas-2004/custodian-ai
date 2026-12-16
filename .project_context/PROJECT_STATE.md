@@ -9,7 +9,7 @@
 | ML and retrieval | Offline evaluation completed, with results and boundaries recorded |
 | Deployment | The default, enterprise, monitoring, PostgreSQL/pgvector and local LiteLLM configurations passed hosted Docker verification. [Gateway run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48593545588) |
 | PostgreSQL workflow and ledger | The offline SQLite importer preserved active approvals, the sandbox journal and audit history. Hosted PostgreSQL 17.12 retained the imported records after container replacement. [Cutover run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49837813139) |
-| Publication | Public repository and main upload verified. [custodian-ai](https://github.com/PiyushDas-2004/custodian-ai) |
-| Hosted CI | Six jobs passed, including default Docker Compose and browser verification. [Verified run](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/48517913863) |
+| Publication | `v0.3.0` is the latest public release. [GitHub release](https://github.com/PiyushDas-2004/custodian-ai/releases/tag/v0.3.0) |
+| Hosted CI | All five workflows passed on the exact release commit, including all six standard jobs. [Release verification](../docs/TEST_REPORT.md#v030-release-verification) |
 
 See [task tracker](tasks.json) and [delivery report](../docs/FINAL_DELIVERY_REPORT.md) for the latest acceptance status.

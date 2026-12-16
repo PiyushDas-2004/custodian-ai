@@ -104,3 +104,11 @@ The standard CI run on `2fa7b6d` passed all six jobs. The default backend invoca
 The fifth workflow, LiteLLM advisory, passed local inference, independent approval, schema validation and the controlled fallback checks. It used local Ollama inference. [LiteLLM advisory](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49837813155)
 
 The cutover drill used synthetic data in an isolated database. See the [deployment runbook](DEPLOYMENT.md#postgresql-workflow-and-ledger-state) for the maintenance window and empty-target requirements.
+
+## v0.3.0 release verification
+
+The public `v0.3.0` tag points to `e8fa110570b6c03656f2fadf7be24f890d77ee51`. All five hosted workflows passed on that commit. [GitHub release](https://github.com/PiyushDas-2004/custodian-ai/releases/tag/v0.3.0)
+
+- The packaged PostgreSQL 17.12 cutover passed in 2.02 seconds with the same import counts as the earlier drill. It also verified the existing volume after recreating the database container. [PostgreSQL cutover](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851750419)
+- All six standard jobs passed, including 41 backend tests with five integration skips and four browser tests. Python dependency auditing reported no known vulnerabilities. [Standard CI](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851750096)
+- The enterprise and monitoring, pgvector, and LiteLLM profiles passed. LiteLLM used local Ollama inference. [Enterprise and monitoring](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851749578) · [pgvector](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851750141) · [LiteLLM advisory](https://github.com/PiyushDas-2004/custodian-ai/actions/runs/49851749857)
