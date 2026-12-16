@@ -6,6 +6,7 @@
 - Add Keycloak browser sign-in and verify tenant isolation and OPA-gated approval. Provision the Prometheus datasource and Grafana operations dashboard in Compose.
 - Verify PostgreSQL/pgvector policy indexing, restricted retrieval, and recovery after container replacement.
 - Add opt-in JSON Schema constraints for advisory responses, verified through a live LiteLLM proxy with local Ollama inference and controlled fallbacks.
+- Remove the affected `orjson` dependency by adopting the upstream LangGraph and LangSmith security updates. [LangChain advisory](https://trust.langchain.com/)
 
 See the [test report](docs/TEST_REPORT.md) and [limitations](docs/LIMITATIONS.md).
 
